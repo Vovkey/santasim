@@ -31,21 +31,26 @@ for _ in range(110):
         random.uniform(120.0, 310.0),
     ])
 
-def draw_sleigh(surface, cx, cy):
-    pygame.draw.polygon(surface, (200, 30, 48), [
-        (cx - 46, cy - 8), (cx + 30, cy - 8), (cx + 50, cy + 2),
-        (cx + 36, cy + 14), (cx - 36, cy + 14), (cx - 54, cy + 4),
+def draw_sleigh(surface, cx, cy, tilt):
+    sprite = pygame.Surface((150, 150), pygame.SRCALPHA)
+    ox, oy = 75, 75
+
+    pygame.draw.polygon(sprite, (200, 30, 48), [
+        (ox - 46, oy - 8), (ox + 30, oy - 8), (ox + 50, oy + 2), (ox + 36, oy + 14), (ox - 36, oy + 14), (ox - 54, oy + 4),
     ])
 
-    pygame.draw.line(surface, (245, 200, 95), (cx - 42, cy - 8), (cx + 30, cy - 8), 4)
+    pygame.draw.line(sprite, (245, 200, 95), (ox - 42, oy - 8), (ox + 30, oy - 8), 4)
 
-    pygame.draw.circle(surface, (250, 220, 185), (cx - 8, cy - 20), 11)
+    pygame.draw.circle(sprite, (250, 220, 185), (ox - 8, oy - 20), 11)
 
-    pygame.draw.polygon(surface, (215, 35, 52), [
-        (cx - 20, cy - 26), (cx + 4, cy - 26), (cx - 24, cy - 44),
+    pygame.draw.polygon(sprite, (215, 35, 52), [
+        (ox - 20, oy - 26), (ox + 4, oy - 26), (ox - 24, oy - 44),
     ])
-    pygame.draw.circle(surface, (255, 255, 255), (cx - 24, cy - 44), 5)
-    pygame.draw.line(surface, (255, 255, 255), (cx - 20, cy - 25), (cx + 4, cy - 25), 5)
+    pygame.draw.circle(sprite, (255, 255, 255), (ox - 24, oy - 44), 5)
+    pygame.draw.line(sprite, (255, 255, 255), (ox - 20, oy - 25), (ox + 4, oy - 25), 5)
+
+    rotated = pygame.transform.rotate(sprite, tilt)
+    surface.blit(rotated, rotated.get_rect(center=(int(cx), int(cy))))
 
 running = True
 while running:
@@ -93,7 +98,8 @@ while running:
 
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
-    draw_sleigh(screen, x, y)
+    tilt = max(-26.0, min(26.0, -vy * 0.05))
+    draw_sleigh(screen, x, y, tilt)
 
     title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
     screen.blit(title, (24, 18))
