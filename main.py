@@ -17,6 +17,12 @@ MAX_FALL = 520.0
 TOP = 80.0
 FLOOR = HEIGHT - 50.0
 
+GROUND_Y = FLOOR + 26
+TOWER_WIDTH = 70.0
+GAP_HEIGHT = 170.0
+TOWER_SPEED = 290.0
+SPAWN_INTERVAL = 1.35
+
 
 x = 220.0
 y = (TOP + FLOOR) / 2.0
@@ -30,6 +36,9 @@ for _ in range(110):
         random.choice((1, 1, 2, 2, 3)),
         random.uniform(120.0, 310.0),
     ])
+
+towers = []
+spawn_timer = 0.7
 
 def draw_sleigh(surface, cx, cy, tilt):
     sprite = pygame.Surface((150, 150), pygame.SRCALPHA)
@@ -91,10 +100,40 @@ while running:
         if flake[1] > FLOOR + 24:
             flake[1] = random.uniform(0, 20)
 
+    spawn_timer -= dt
+    if spawn_timer <= 0:
+        gap_y = random.uniform(
+            TOP + GAP_HEIGHT / 2 + 20,
+            FLOOR - GAP_HEIGHT / 2 - 20,
+        )
+        towers.append([WIDTH + 60.0, gap_y])
+        spawn_timer = SPAWN_INTERVAL
+
+    for tower in towers:
+        tower[0] -= TOWER_SPEED * dt
+    towers = [tower for tower in towers if tower[0] + TOWER_WIDTH > -20]
+
+
+
     screen.fill((12, 26, 58))
 
     for flake in snow:
         pygame.draw.circle(screen, (235, 244, 255), (int(flake[0]), int(flake[1])), flake[2])
+
+    for tower in towers:
+        tx = int(tower[0])
+        gap_top = int(tower[1] - GAP_HEIGHT / 2)
+        gap_bottom = int(tower[1] + GAP_HEIGHT / 2)
+        w = int(TOWER_WIDTH)
+
+        pygame.draw.rect(screen, (120, 190, 230), (tx, 0, w, gap_top))
+        pygame.draw.rect(screen, (120, 190, 230), (tx, gap_bottom, w, GROUND_Y - gap_bottom))
+
+        pygame.draw.rect(screen, (165, 220, 250), (tx + 8, 0, 8, gap_top))
+        pygame.draw.rect(screen, (165, 220, 250), (tx + 8, gap_bottom, 8, GROUND_Y - gap_bottom))
+
+        pygame.draw.rect(screen, (250, 252, 255), (tx - 3, gap_top - 8, w + 6, 8))
+        pygame.draw.rect(screen, (250, 252, 255), (tx - 3, gap_bottom, w + 6, 8))
 
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
