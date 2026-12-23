@@ -1,3 +1,5 @@
+import random
+
 import pygame
 
 pygame.init()
@@ -20,6 +22,14 @@ x = 220.0
 y = (TOP + FLOOR) / 2.0
 vy = 0.0
 
+snow = []
+for _ in range(110):
+    snow.append([
+        random.uniform(0, WIDTH),
+        random.uniform(0, FLOOR + 24),
+        random.choice((1, 1, 2, 2, 3)),
+        random.uniform(120.0, 310.0),
+    ])
 
 def draw_sleigh(surface, cx, cy):
     pygame.draw.polygon(surface, (200, 30, 48), [
@@ -28,7 +38,6 @@ def draw_sleigh(surface, cx, cy):
     ])
 
     pygame.draw.line(surface, (245, 200, 95), (cx - 42, cy - 8), (cx + 30, cy - 8), 4)
-    pygame.draw.line(surface, (245, 200, 95), (cx - 54, cy + 22), (cx + 36, cy + 20), 5)
 
     pygame.draw.circle(surface, (250, 220, 185), (cx - 8, cy - 20), 11)
 
@@ -68,8 +77,20 @@ while running:
         y = FLOOR
         vy = 0.0
 
+    for flake in snow:
+        flake[0] -= flake[3] * dt
+        flake[1] += (10.0 + flake[3] * 0.08) * dt
+        if flake[0] < -4:
+            flake[0] = WIDTH + 4
+            flake[1] = random.uniform(0, FLOOR + 24)
+        if flake[1] > FLOOR + 24:
+            flake[1] = random.uniform(0, 20)
 
     screen.fill((12, 26, 58))
+
+    for flake in snow:
+        pygame.draw.circle(screen, (235, 244, 255), (int(flake[0]), int(flake[1])), flake[2])
+
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
     draw_sleigh(screen, x, y)
