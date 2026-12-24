@@ -23,7 +23,21 @@ GAP_HEIGHT = 170.0
 TOWER_SPEED = 290.0
 SPAWN_INTERVAL = 1.35
 
-ICICLE_TEETH = ((0, 18, 24), (18, 24, 40), (42, 16, 28), (58, 12, 34))
+
+def make_icicles():
+    weights = [random.uniform(0.7, 1.4) for _ in range(4)]
+    total = sum(weights)
+    widths = [int(TOWER_WIDTH * weight / total) for weight in weights]
+    widths[-1] = int(TOWER_WIDTH) - sum(widths[:-1])
+
+    longest = random.randrange(4)
+    teeth = []
+    offset = 0
+    for i, tw in enumerate(widths):
+        length = 40 if i == longest else random.randint(22, 37)
+        teeth.append((offset, tw, length))
+        offset += tw
+    return tuple(teeth)
 
 
 x = 220.0
@@ -108,7 +122,9 @@ while running:
             TOP + GAP_HEIGHT / 2 + 20,
             FLOOR - GAP_HEIGHT / 2 - 20,
         )
-        towers.append([WIDTH + 60.0, gap_y])
+        top_teeth = make_icicles()
+        bottom_teeth = make_icicles()
+        towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth])
         spawn_timer = SPAWN_INTERVAL
 
     for tower in towers:
@@ -127,6 +143,8 @@ while running:
         gap_top = int(tower[1] - GAP_HEIGHT / 2)
         gap_bottom = int(tower[1] + GAP_HEIGHT / 2)
         w = int(TOWER_WIDTH)
+        top_teeth = tower[2]
+        bottom_teeth = tower[3]
 
         block_bottom = gap_top - 40
         block_top = gap_bottom + 40
@@ -139,7 +157,7 @@ while running:
         pygame.draw.rect(screen, (64, 132, 190), (tx + w - 8, 0, 8, block_bottom))
         pygame.draw.rect(screen, (64, 132, 190), (tx + w - 8, block_top, 8, GROUND_Y - block_top))
 
-        for off, tw, length in ICICLE_TEETH:
+        for off, tw, length in top_teeth:
             tip_x = tx + off + tw // 2
             tip_y = block_bottom + length
             pygame.draw.polygon(screen, (190, 235, 255), [
@@ -149,7 +167,7 @@ while running:
             ])
             pygame.draw.line(screen, (240, 250, 255), (tx + off + 3, block_bottom + 3), (tip_x, tip_y - 3), 2)
 
-        for off, tw, length in ICICLE_TEETH:
+        for off, tw, length in bottom_teeth:
             tip_x = tx + off + tw // 2
             tip_y = block_top - length
             pygame.draw.polygon(screen, (190, 235, 255), [
