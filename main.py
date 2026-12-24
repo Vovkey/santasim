@@ -23,6 +23,8 @@ GAP_HEIGHT = 170.0
 TOWER_SPEED = 290.0
 SPAWN_INTERVAL = 1.35
 
+ICICLE_TEETH = ((0, 18, 24), (18, 24, 40), (42, 16, 28), (58, 12, 34))
+
 
 x = 220.0
 y = (TOP + FLOOR) / 2.0
@@ -126,14 +128,36 @@ while running:
         gap_bottom = int(tower[1] + GAP_HEIGHT / 2)
         w = int(TOWER_WIDTH)
 
-        pygame.draw.rect(screen, (120, 190, 230), (tx, 0, w, gap_top))
-        pygame.draw.rect(screen, (120, 190, 230), (tx, gap_bottom, w, GROUND_Y - gap_bottom))
+        block_bottom = gap_top - 40
+        block_top = gap_bottom + 40
 
-        pygame.draw.rect(screen, (165, 220, 250), (tx + 8, 0, 8, gap_top))
-        pygame.draw.rect(screen, (165, 220, 250), (tx + 8, gap_bottom, 8, GROUND_Y - gap_bottom))
+        pygame.draw.rect(screen, (96, 166, 218), (tx, 0, w, block_bottom))
+        pygame.draw.rect(screen, (96, 166, 218), (tx, block_top, w, GROUND_Y - block_top))
 
-        pygame.draw.rect(screen, (250, 252, 255), (tx - 3, gap_top - 8, w + 6, 8))
-        pygame.draw.rect(screen, (250, 252, 255), (tx - 3, gap_bottom, w + 6, 8))
+        pygame.draw.rect(screen, (140, 205, 240), (tx + 7, 0, 9, block_bottom))
+        pygame.draw.rect(screen, (140, 205, 240), (tx + 7, block_top, 9, GROUND_Y - block_top))
+        pygame.draw.rect(screen, (64, 132, 190), (tx + w - 8, 0, 8, block_bottom))
+        pygame.draw.rect(screen, (64, 132, 190), (tx + w - 8, block_top, 8, GROUND_Y - block_top))
+
+        for off, tw, length in ICICLE_TEETH:
+            tip_x = tx + off + tw // 2
+            tip_y = block_bottom + length
+            pygame.draw.polygon(screen, (190, 235, 255), [
+                (tx + off, block_bottom),
+                (tx + off + tw, block_bottom),
+                (tip_x, tip_y),
+            ])
+            pygame.draw.line(screen, (240, 250, 255), (tx + off + 3, block_bottom + 3), (tip_x, tip_y - 3), 2)
+
+        for off, tw, length in ICICLE_TEETH:
+            tip_x = tx + off + tw // 2
+            tip_y = block_top - length
+            pygame.draw.polygon(screen, (190, 235, 255), [
+                (tx + off, block_top),
+                (tx + off + tw, block_top),
+                (tip_x, tip_y),
+            ])
+            pygame.draw.line(screen, (240, 250, 255), (tx + off + 3, block_top - 3), (tip_x, tip_y + 3), 2)
 
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
