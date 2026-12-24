@@ -23,6 +23,9 @@ GAP_HEIGHT = 170.0
 TOWER_SPEED = 290.0
 SPAWN_INTERVAL = 1.35
 
+SHIP_W = 70.0
+SHIP_H = 26.0
+
 
 def make_icicles():
     weights = [random.uniform(0.7, 1.4) for _ in range(4)]
@@ -55,6 +58,7 @@ for _ in range(110):
 
 towers = []
 spawn_timer = 0.7
+alive = True
 
 def draw_sleigh(surface, cx, cy, tilt):
     sprite = pygame.Surface((150, 150), pygame.SRCALPHA)
@@ -86,50 +90,71 @@ while running:
             running = False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             running = False
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_r and not alive:
+            y = (TOP + FLOOR) / 2.0
+            vy = 0.0
+            towers.clear()
+            spawn_timer = 0.7
+            alive = True
 
-    keys = pygame.key.get_pressed()
-    mouse = pygame.mouse.get_pressed()[0]
-    holding = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP] or mouse
+    if alive:
+        keys = pygame.key.get_pressed()
+        mouse = pygame.mouse.get_pressed()[0]
+        holding = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP] or mouse
 
-    if holding:
-        vy -= THRUST * dt
-    else:
-        vy += GRAVITY * dt
+        if holding:
+            vy -= THRUST * dt
+        else:
+            vy += GRAVITY * dt
 
 
-    vy = max(-MAX_RISE, min(MAX_FALL, vy))
-    y += vy * dt
+        vy = max(-MAX_RISE, min(MAX_FALL, vy))
+        y += vy * dt
 
-    if y < TOP:
-        y = TOP
-        vy = 0.0
-    if y > FLOOR:
-        y = FLOOR
-        vy = 0.0
+        if y < TOP:
+            y = TOP
+            vy = 0.0
+        if y > FLOOR:
+            y = FLOOR
+            vy = 0.0
 
-    for flake in snow:
-        flake[0] -= flake[3] * dt
-        flake[1] += (10.0 + flake[3] * 0.08) * dt
-        if flake[0] < -4:
-            flake[0] = WIDTH + 4
-            flake[1] = random.uniform(0, FLOOR + 24)
-        if flake[1] > FLOOR + 24:
-            flake[1] = random.uniform(0, 20)
+        spawn_timer -= dt
+        if spawn_timer <= 0:
+            gap_y = random.uniform(
+                TOP + GAP_HEIGHT / 2 + 20,
+                FLOOR - GAP_HEIGHT / 2 - 20,
+            )
+            top_teeth = make_icicles()
+            bottom_teeth = make_icicles()
+            towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth])
+            spawn_timer = SPAWN_INTERVAL
 
-    spawn_timer -= dt
-    if spawn_timer <= 0:
-        gap_y = random.uniform(
-            TOP + GAP_HEIGHT / 2 + 20,
-            FLOOR - GAP_HEIGHT / 2 - 20,
-        )
-        top_teeth = make_icicles()
-        bottom_teeth = make_icicles()
-        towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth])
-        spawn_timer = SPAWN_INTERVAL
+        for tower in towers:
+            tower[0] -= TOWER_SPEED * dt
+        towers = [tower for tower in towers if tower[0] + TOWER_WIDTH > -20]
 
-    for tower in towers:
-        tower[0] -= TOWER_SPEED * dt
-    towers = [tower for tower in towers if tower[0] + TOWER_WIDTH > -20]
+        ship_rect = pygame.Rect(int(x - SHIP_W / 2), int(y - SHIP_H / 2), int(SHIP_W), int(SHIP_H))
+
+        for tower in towers:
+            tx = tower[0]
+            gap_top = tower[1] - GAP_HEIGHT / 2
+            gap_bottom = tower[1] + GAP_HEIGHT / 2
+            overlaps_x = ship_rect.right > tx and ship_rect.left < tx + TOWER_WIDTH
+            above_gap = ship_rect.top < gap_top
+            below_gap = ship_rect.bottom > gap_bottom
+            if overlaps_x and (above_gap or below_gap):
+                alive = False
+                break
+
+
+        for flake in snow:
+            flake[0] -= flake[3] * dt
+            flake[1] += (10.0 + flake[3] * 0.08) * dt
+            if flake[0] < -4:
+                flake[0] = WIDTH + 4
+                flake[1] = random.uniform(0, FLOOR + 24)
+            if flake[1] > FLOOR + 24:
+                flake[1] = random.uniform(0, 20)
 
 
 
@@ -186,6 +211,12 @@ while running:
     screen.blit(title, (24, 18))
     hint = font.render("SPACE / W / UP / mouse = lift     ESC to quit", True, (160, 195, 235))
     screen.blit(hint, (24, 44))
+
+    if not alive:
+        over = font.render("GAME OVER - press R to restart", True, (255, 230, 230))
+        box = over.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+        pygame.draw.rect(screen, (30, 10, 20), box.inflate(40, 24), border_radius=12)
+        screen.blit(over, box)
 
     pygame.display.flip()
 
