@@ -1,8 +1,9 @@
+import array
 import json
 import math
 import random
 from pathlib import Path
-import array
+
 import pygame
 
 pygame.init()
@@ -12,6 +13,44 @@ pygame.display.set_caption("SantaSim")
 clock = pygame.time.Clock()
 font = pygame.font.Font(None, 26)
 big_font = pygame.font.Font(None, 96)
+
+try:
+    pygame.mixer.quit()
+    pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
+    sound_ok = True
+except pygame.error:
+    sound_ok = False
+
+SAMPLE_RATE = 22050
+
+def make_sound(f_start, f_end, duration, volume=0.4, wave="sine"):
+    if not sound_ok:
+        return None
+    count = int(SAMPLE_RATE * duration)
+    samples = array.array("h")
+    phase = 0.0
+    for i in range(count):
+        t = i / count
+        freq = f_start + (f_end - f_start) * t
+        phase += 2.0 * math.pi * freq / SAMPLE_RATE
+        if wave == "noise":
+            v = random.uniform(-1.0, 1.0)
+        elif wave == "square":
+            v = 1.0 if math.sin(phase) >= 0 else -1.0
+        else:
+            v = math.sin(phase)
+        env = (1.0 -t) ** 1.5
+        samples.append(int(max(-1.0, min(1.0, v * env * volume)) * 32767))
+    return pygame.mixer.Sound(buffer=samples.tobytes())
+
+def play(sound):
+    if sound is not None and not muted:
+        sound.play()
+
+snd_start = make_sound(420, 660, 0.16, 0.35)
+snd_gift = make_sound(880, 1320, 0.14, 0.35)
+snd_pass = make_sound(520, 700, 0.09, 0.25)
+snd_crash = make_sound(180, 60, 0.40, 0.45, wave="noise")
 
 
 GRAVITY = 1400.0
@@ -146,6 +185,7 @@ gifts = []
 particles = Particles()
 started = False
 paused = False
+muted = False
 spawn_timer = 0.7
 alive = True
 score = 0
@@ -195,10 +235,14 @@ while running:
             paused = False
         if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
             started = True
+            play(snd_start)
         if not started and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             started = True
+            play(snd_start)
         if started and alive and event.type == pygame.KEYDOWN and event.key == pygame.K_p:
             paused = not paused
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_m:
+            muted = not muted
 
     if alive and started and not paused:
         keys = pygame.key.get_pressed()
@@ -255,6 +299,7 @@ while running:
             below_gap = ship_rect.bottom > gap_bottom
             if overlaps_x and (above_gap or below_gap):
                 alive = False
+                play(snd_crash)
                 particles.burst(x, y, [(255, 255, 255), (190, 235, 255), (96, 166, 218)], count=30, speed=300.0)
                 particles.burst(x, y, [(220, 50, 60), (245, 80, 90), (255, 215, 90), (255, 230, 130)], count=26, speed=360.0, size=(5.0, 11.0))
                 if score > best_score:
@@ -272,6 +317,7 @@ while running:
             gift_rect = pygame.Rect(int(gx - 14), int(gy - 14), 28, 28)
             if alive and gift_rect.colliderect(ship_rect):
                 score += 1
+                play(snd_gift)
                 particles.burst(gx, gy, [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=14, speed=200.0)
             elif gx > -40:
                 kept.append(gift)
@@ -282,6 +328,7 @@ while running:
             if not tower[4] and tower[0] + TOWER_WIDTH < ship_left:
                 tower[4] = True
                 score += 1
+                play(snd_pass)
 
     particles.update(dt)
 
@@ -358,7 +405,7 @@ while running:
     if started:
         title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
         screen.blit(title, (24, 18))
-        hint = font.render("SPACE / W / UP / mouse = lift   P = pause    ESC to quit", True, (160, 195, 235))
+        hint = font.render("SPACE / W / UP / mouse = lift   P = pause  M = mute  ESC to quit", True, (160, 195, 235))
         screen.blit(hint, (24, 44))
         score_text = font.render(f"Score: {score}", True, (250, 220, 140))
         screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
