@@ -2,7 +2,7 @@ import json
 import math
 import random
 from pathlib import Path
-
+import array
 import pygame
 
 pygame.init()
@@ -145,6 +145,7 @@ towers = []
 gifts = []
 particles = Particles()
 started = False
+paused = False
 spawn_timer = 0.7
 alive = True
 score = 0
@@ -191,12 +192,15 @@ while running:
             particles.clear()
             alive = True
             new_best = False
+            paused = False
         if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
             started = True
         if not started and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             started = True
+        if started and alive and event.type == pygame.KEYDOWN and event.key == pygame.K_p:
+            paused = not paused
 
-    if alive and started:
+    if alive and started and not paused:
         keys = pygame.key.get_pressed()
         mouse = pygame.mouse.get_pressed()[0]
         holding = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP] or mouse
@@ -354,7 +358,7 @@ while running:
     if started:
         title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
         screen.blit(title, (24, 18))
-        hint = font.render("SPACE / W / UP / mouse = lift     ESC to quit", True, (160, 195, 235))
+        hint = font.render("SPACE / W / UP / mouse = lift   P = pause    ESC to quit", True, (160, 195, 235))
         screen.blit(hint, (24, 44))
         score_text = font.render(f"Score: {score}", True, (250, 220, 140))
         screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
@@ -374,6 +378,15 @@ while running:
 
         best = font.render(f"Best: {best_score}", True, (160, 195, 235))
         screen.blit(best, best.get_rect(center=(WIDTH // 2, 368)))
+
+    if paused:
+        dim = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        dim.fill((8, 16, 34, 140))
+        screen.blit(dim, (0, 0))
+        p_text = big_font.render("PAUSED", True, (255, 255, 255))
+        screen.blit(p_text, p_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 20)))
+        p_hint = font.render("Press P to resume", True, (255, 215, 90))
+        screen.blit(p_hint, p_hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 30)))
 
     if not alive:
         label = "NEW BEST!" if new_best else "GAME OVER"
