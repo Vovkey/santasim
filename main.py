@@ -25,6 +25,9 @@ GAP_HEIGHT = 170.0
 TOWER_SPEED = 290.0
 SPAWN_INTERVAL = 1.35
 
+SPEED_PER_POINT = 18.0
+MAX_SPEED = 520.0
+
 SHIP_W = 70.0
 SHIP_H = 26.0
 
@@ -142,6 +145,7 @@ while running:
             y = FLOOR
             vy = 0.0
 
+        speed = min(MAX_SPEED, TOWER_SPEED + score * SPEED_PER_POINT)
         spawn_timer -= dt
         if spawn_timer <= 0:
             gap_y = random.uniform(
@@ -151,10 +155,10 @@ while running:
             top_teeth = make_icicles()
             bottom_teeth = make_icicles()
             towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False])
-            spawn_timer = SPAWN_INTERVAL
+            spawn_timer = SPAWN_INTERVAL * TOWER_SPEED / speed
 
         for tower in towers:
-            tower[0] -= TOWER_SPEED * dt
+            tower[0] -= speed * dt
         towers = [tower for tower in towers if tower[0] + TOWER_WIDTH > -20]
 
         hit_w = SHIP_W * 0.8
