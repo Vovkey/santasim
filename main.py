@@ -28,6 +28,9 @@ SPAWN_INTERVAL = 1.35
 SPEED_PER_POINT = 18.0
 MAX_SPEED = 520.0
 
+GAP_SHRINK_PER_POINT = 4.0
+MIN_GAP_HEIGHT = 130.0
+
 SHIP_W = 70.0
 SHIP_H = 26.0
 
@@ -148,13 +151,14 @@ while running:
         speed = min(MAX_SPEED, TOWER_SPEED + score * SPEED_PER_POINT)
         spawn_timer -= dt
         if spawn_timer <= 0:
+            gap = max(MIN_GAP_HEIGHT, GAP_HEIGHT - score * GAP_SHRINK_PER_POINT)
             gap_y = random.uniform(
-                TOP + GAP_HEIGHT / 2 + 20,
-                FLOOR - GAP_HEIGHT / 2 - 20,
+                TOP + gap/ 2 + 20,
+                FLOOR - gap / 2 - 20,
             )
             top_teeth = make_icicles()
             bottom_teeth = make_icicles()
-            towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False])
+            towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False, gap])
             spawn_timer = SPAWN_INTERVAL * TOWER_SPEED / speed
 
         for tower in towers:
@@ -168,8 +172,8 @@ while running:
 
         for tower in towers:
             tx = tower[0]
-            gap_top = tower[1] - GAP_HEIGHT / 2
-            gap_bottom = tower[1] + GAP_HEIGHT / 2
+            gap_top = tower[1] - tower[5] / 2
+            gap_bottom = tower[1] + tower[5] / 2
             overlaps_x = ship_rect.right > tx and ship_rect.left < tx + TOWER_WIDTH
             above_gap = ship_rect.top < gap_top
             below_gap = ship_rect.bottom > gap_bottom
@@ -206,8 +210,8 @@ while running:
 
     for tower in towers:
         tx = int(tower[0])
-        gap_top = int(tower[1] - GAP_HEIGHT / 2)
-        gap_bottom = int(tower[1] + GAP_HEIGHT / 2)
+        gap_top = int(tower[1] - tower[5] / 2)
+        gap_bottom = int(tower[1] + tower[5] / 2)
         w = int(TOWER_WIDTH)
         top_teeth = tower[2]
         bottom_teeth = tower[3]
