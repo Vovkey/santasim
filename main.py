@@ -275,7 +275,12 @@ while running:
             )
             top_teeth = make_icicles()
             bottom_teeth = make_icicles()
-            towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False, gap])
+            drift = 0.0
+            drift_speed = 0.0
+            if score >= 12 and random.random() < 0.45:
+                drift = random.uniform(22.0, 42.0)
+                drift_speed = random.uniform(1.0, 1.6)
+            towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False, gap, gap_y, drift, drift_speed, random.uniform(0.0, 6.28)])
             if random.random() < 0.75:
                 gift_y = gap_y + random.uniform(-gap * 0.3, gap * 0.3)
                 gifts.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gift_y])
@@ -283,6 +288,11 @@ while running:
 
         for tower in towers:
             tower[0] -= speed * dt
+            if tower[7] > 0.0:
+                lo = TOP + tower[5] / 2 + 20
+                hi = FLOOR - tower[5] / 2 - 20
+                wave = math.sin(pygame.time.get_ticks() / 1000.0 * tower[8] + tower[9])
+                tower[1] = max(lo, min(hi, tower[6] + wave * tower[7]))
         towers = [tower for tower in towers if tower[0] + TOWER_WIDTH > -20]
 
         hit_w = SHIP_W * 0.8
@@ -366,6 +376,10 @@ while running:
         pygame.draw.rect(screen, (140, 205, 240), (tx + 7, block_top, 9, GROUND_Y - block_top))
         pygame.draw.rect(screen, (64, 132, 190), (tx + w - 8, 0, 8, block_bottom))
         pygame.draw.rect(screen, (64, 132, 190), (tx + w - 8, block_top, 8, GROUND_Y - block_top))
+
+        if tower[7] > 0.0:
+            pygame.draw.rect(screen, (255, 215, 90), (tx + w // 2 - 4, gap_top - 3, 8, 4))
+            pygame.draw.rect(screen, (255, 215, 90), (tx + w // 2 - 4, gap_bottom - 1, 8, 4))
 
         for off, tw, length in top_teeth:
             tip_x = tx + off + tw // 2
