@@ -91,7 +91,7 @@ class Particles:
     def __init__(self):
         self.items = []
 
-    def burst(self, cx, cy, colors, count=16, speed=240.0):
+    def burst(self, cx, cy, colors, count=16, speed=240.0, size=(2.5, 5.5)):
         for _ in range(count):
             vx = random.uniform(-speed, speed)
             vy = random.uniform(-speed, speed)
@@ -100,7 +100,7 @@ class Particles:
                 cx, cy, vx, vy,
                 life, life,
                 random.choice(colors),
-                random.uniform(2.5, 5.5),
+                random.uniform(size[0], size[1]),
             ])
 
     def update(self, dt):
@@ -245,6 +245,7 @@ while running:
             if overlaps_x and (above_gap or below_gap):
                 alive = False
                 particles.burst(x, y, [(255, 255, 255), (190, 235, 255), (96, 166, 218)], count=30, speed=300.0)
+                particles.burst(x, y, [(220, 50, 60), (245, 80, 90), (255, 215, 90), (255, 230, 130)], count=26, speed=360.0, size=(5.0, 11.0))
                 if score > best_score:
                     best_score = score
                     new_best = True
