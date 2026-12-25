@@ -157,7 +157,10 @@ while running:
             tower[0] -= TOWER_SPEED * dt
         towers = [tower for tower in towers if tower[0] + TOWER_WIDTH > -20]
 
-        ship_rect = pygame.Rect(int(x - SHIP_W / 2), int(y - SHIP_H / 2), int(SHIP_W), int(SHIP_H))
+        hit_w = SHIP_W * 0.8
+        hit_h = SHIP_H * 0.7
+
+        ship_rect = pygame.Rect(int(x - SHIP_W / 2), int(y - SHIP_H / 2), int(hit_w), int(hit_h))
 
         for tower in towers:
             tx = tower[0]
