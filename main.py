@@ -86,6 +86,46 @@ def draw_gift(surface, cx, cy):
     rect = rotated.get_rect(center=(int(cx), int(cy)))
     surface.blit(rotated, rect)
 
+
+class Particles:
+    def __init__(self):
+        self.items = []
+
+    def burst(self, cx, cy, colors, count=16, speed=240.0):
+        for _ in range(count):
+            vx = random.uniform(-speed, speed)
+            vy = random.uniform(-speed, speed)
+            life = random.uniform(0.35, 0.8)
+            self.items.append([
+                cx, cy, vx, vy,
+                life, life,
+                random.choice(colors),
+                random.uniform(2.5, 5.5),
+            ])
+
+    def update(self, dt):
+        kept = []
+        for p in self.items:
+            p[4] -= dt
+            if p[4] <= 0:
+                continue
+            p[0] += p[2] * dt
+            p[1] += p[3] * dt
+            p[3] += 520.0 * dt
+            kept.append(p)
+        self.items = kept
+
+    def draw(self, surface):
+        for p in self.items:
+            fade = p[4] / p[5]
+            radius = max(1, int(p[7] * fade))
+            pygame.draw.circle(surface, p[6], (int(p[0]), int(p[1])), radius)
+
+    def clear(self):
+        self.items = []
+
+
+
 x = 220.0
 y = (TOP + FLOOR) / 2.0
 vy = 0.0
@@ -101,6 +141,7 @@ for _ in range(110):
 
 towers = []
 gifts = []
+particles = Particles()
 spawn_timer = 0.7
 alive = True
 score = 0
@@ -144,6 +185,7 @@ while running:
             spawn_timer = 0.7
             score = 0
             gifts = []
+            particles.clear()
             alive = True
             new_best = False
 
@@ -202,6 +244,7 @@ while running:
             below_gap = ship_rect.bottom > gap_bottom
             if overlaps_x and (above_gap or below_gap):
                 alive = False
+                particles.burst(x, y, [(255, 255, 255), (190, 235, 255), (96, 166, 218)], count=30, speed=300.0)
                 if score > best_score:
                     best_score = score
                     new_best = True
@@ -217,6 +260,7 @@ while running:
             gift_rect = pygame.Rect(int(gx - 14), int(gy - 14), 28, 28)
             if alive and gift_rect.colliderect(ship_rect):
                 score += 1
+                particles.burst(gx, gy, [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=14, speed=200.0)
             elif gx > -40:
                 kept.append(gift)
         gifts = kept
@@ -227,15 +271,16 @@ while running:
                 tower[4] = True
                 score += 1
 
+    particles.update(dt)
 
-        for flake in snow:
-            flake[0] -= flake[3] * dt
-            flake[1] += (10.0 + flake[3] * 0.08) * dt
-            if flake[0] < -4:
-                flake[0] = WIDTH + 4
-                flake[1] = random.uniform(0, FLOOR + 24)
-            if flake[1] > FLOOR + 24:
-                flake[1] = random.uniform(0, 20)
+    for flake in snow:
+        flake[0] -= flake[3] * dt
+        flake[1] += (10.0 + flake[3] * 0.08) * dt
+        if flake[0] < -4:
+            flake[0] = WIDTH + 4
+            flake[1] = random.uniform(0, FLOOR + 24)
+        if flake[1] > FLOOR + 24:
+            flake[1] = random.uniform(0, 20)
 
 
 
@@ -288,8 +333,11 @@ while running:
 
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
-    tilt = max(-26.0, min(26.0, -vy * 0.05))
-    draw_sleigh(screen, x, y, tilt)
+    if alive:
+        tilt = max(-26.0, min(26.0, -vy * 0.05))
+        draw_sleigh(screen, x, y, tilt)
+
+    particles.draw(screen)
 
     title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
     screen.blit(title, (24, 18))
