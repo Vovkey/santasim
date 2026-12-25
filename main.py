@@ -67,6 +67,24 @@ def make_icicles():
         offset += tw
     return tuple(teeth)
 
+def draw_gift(surface, cx, cy):
+    ticks = pygame.time.get_ticks() / 1000.0
+    s = abs((ticks * 1.1 + cx * 0.03) % 2.0 -1.0)
+    cy += (s - 0.5) * 10.0
+    angle = (s - 0.5) * 16.0
+
+    box = pygame.Surface((44, 44), pygame.SRCALPHA)
+    pygame.draw.rect(box, (220, 50, 60), (9, 14, 26, 22), border_radius=4)
+    pygame.draw.rect(box, (245, 80, 90), (6, 9, 32, 8), border_radius=3)
+    pygame.draw.rect(box, (255, 215, 90), (19, 9, 6, 27))
+    pygame.draw.rect(box, (255, 215, 90), (6, 19, 32, 6))
+    pygame.draw.circle(box, (255, 230, 130), (15, 8), 5)
+    pygame.draw.circle(box, (255, 230, 130), (29, 8), 5)
+    pygame.draw.circle(box, (255, 215, 90), (22, 9), 3)
+
+    rotated = pygame.transform.rotate(box, angle)
+    rect = rotated.get_rect(center=(int(cx), int(cy)))
+    surface.blit(rotated, rect)
 
 x = 220.0
 y = (TOP + FLOOR) / 2.0
@@ -82,6 +100,7 @@ for _ in range(110):
     ])
 
 towers = []
+gifts = []
 spawn_timer = 0.7
 alive = True
 score = 0
@@ -124,6 +143,7 @@ while running:
             towers.clear()
             spawn_timer = 0.7
             score = 0
+            gifts = []
             alive = True
             new_best = False
 
@@ -148,7 +168,7 @@ while running:
             y = FLOOR
             vy = 0.0
 
-        speed = min(MAX_SPEED, TOWER_SPEED + score * SPEED_PER_POINT)
+        speed = min(MAX_SPEED, TOWER_SPEED + (0.5 * score) * SPEED_PER_POINT)
         spawn_timer -= dt
         if spawn_timer <= 0:
             gap = max(MIN_GAP_HEIGHT, GAP_HEIGHT - score * GAP_SHRINK_PER_POINT)
@@ -159,6 +179,9 @@ while running:
             top_teeth = make_icicles()
             bottom_teeth = make_icicles()
             towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False, gap])
+            if random.random() < 0.75:
+                gift_y = gap_y + random.uniform(-gap * 0.3, gap * 0.3)
+                gifts.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gift_y])
             spawn_timer = SPAWN_INTERVAL * TOWER_SPEED / speed
 
         for tower in towers:
@@ -184,6 +207,19 @@ while running:
                     new_best = True
                     save_best_score(best_score)
                 break
+
+        for gift in gifts:
+            gift[0] -= speed * dt
+
+        kept = []
+        for gift in gifts:
+            gx, gy = gift[0], gift[1]
+            gift_rect = pygame.Rect(int(gx - 14), int(gy - 14), 28, 28)
+            if alive and gift_rect.colliderect(ship_rect):
+                score += 1
+            elif gx > -40:
+                kept.append(gift)
+        gifts = kept
 
         ship_left = x - SHIP_W / 2
         for tower in towers:
@@ -246,6 +282,9 @@ while running:
                 (tip_x, tip_y),
             ])
             pygame.draw.line(screen, (240, 250, 255), (tx + off + 3, block_top - 3), (tip_x, tip_y + 3), 2)
+
+    for gift in gifts:
+        draw_gift(screen, gift[0], gift[1])
 
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
