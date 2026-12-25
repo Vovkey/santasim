@@ -1,4 +1,6 @@
+import json
 import random
+from pathlib import Path
 
 import pygame
 
@@ -26,6 +28,23 @@ SPAWN_INTERVAL = 1.35
 SHIP_W = 70.0
 SHIP_H = 26.0
 
+SAVE_FILE = Path(__file__).with_name("best_score.json")
+
+
+def load_best_score():
+    try:
+        with open(SAVE_FILE, "r", encoding="utf-8") as file:
+            data = json.load(file)
+        return max(0, int(data.get("best", 0)))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 0
+
+def save_best_score(value):
+    try:
+        with open(SAVE_FILE, "w", encoding="utf-8") as file:
+            json.dump({"best": int(value)}, file)
+    except OSError:
+        pass
 
 def make_icicles():
     weights = [random.uniform(0.7, 1.4) for _ in range(4)]
@@ -60,6 +79,8 @@ towers = []
 spawn_timer = 0.7
 alive = True
 score = 0
+best_score = load_best_score()
+new_best = False
 
 def draw_sleigh(surface, cx, cy, tilt):
     sprite = pygame.Surface((150, 150), pygame.SRCALPHA)
@@ -96,8 +117,9 @@ while running:
             vy = 0.0
             towers.clear()
             spawn_timer = 0.7
-            alive = True
             score = 0
+            alive = True
+            new_best = False
 
     if alive:
         keys = pygame.key.get_pressed()
@@ -146,6 +168,10 @@ while running:
             below_gap = ship_rect.bottom > gap_bottom
             if overlaps_x and (above_gap or below_gap):
                 alive = False
+                if score > best_score:
+                    best_score = score
+                    new_best = True
+                    save_best_score(best_score)
                 break
 
         ship_left = x - SHIP_W / 2
@@ -221,9 +247,12 @@ while running:
     screen.blit(hint, (24, 44))
     score_text = font.render(f"Score: {score}", True, (250, 220, 140))
     screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
+    best_text = font.render(f"Best: {best_score}", True, (190, 225, 255))
+    screen.blit(best_text, best_text.get_rect(topright=(WIDTH - 24, 44)))
 
     if not alive:
-        over = font.render(f"GAME OVER - Score: {score} - press R to restart", True, (255, 230, 230))
+        label = "NEW BEST!" if new_best else "GAME OVER"
+        over = font.render(f"{label} | Score: {score} | Best: {best_score}  -  press R to restart", True, (255, 230, 230))
         box = over.get_rect(center=(WIDTH // 2, HEIGHT // 2))
         pygame.draw.rect(screen, (30, 10, 20), box.inflate(40, 24), border_radius=12)
         screen.blit(over, box)
