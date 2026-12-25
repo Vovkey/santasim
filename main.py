@@ -1,4 +1,5 @@
 import json
+import math
 import random
 from pathlib import Path
 
@@ -10,6 +11,7 @@ screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("SantaSim")
 clock = pygame.time.Clock()
 font = pygame.font.Font(None, 26)
+big_font = pygame.font.Font(None, 96)
 
 
 GRAVITY = 1400.0
@@ -142,6 +144,7 @@ for _ in range(110):
 towers = []
 gifts = []
 particles = Particles()
+started = False
 spawn_timer = 0.7
 alive = True
 score = 0
@@ -188,8 +191,12 @@ while running:
             particles.clear()
             alive = True
             new_best = False
+        if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
+            started = True
+        if not started and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            started = True
 
-    if alive:
+    if alive and started:
         keys = pygame.key.get_pressed()
         mouse = pygame.mouse.get_pressed()[0]
         holding = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP] or mouse
@@ -335,19 +342,38 @@ while running:
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
     if alive:
-        tilt = max(-26.0, min(26.0, -vy * 0.05))
-        draw_sleigh(screen, x, y, tilt)
+        if started:
+            tilt = max(-26.0, min(26.0, -vy * 0.05))
+            draw_sleigh(screen, x, y, tilt)
+        else:
+            sway = math.sin(pygame.time.get_ticks() / 1000.0 * 1.8)
+            draw_sleigh(screen, x, y + sway * 6.0, sway * 8.0)
 
     particles.draw(screen)
 
-    title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
-    screen.blit(title, (24, 18))
-    hint = font.render("SPACE / W / UP / mouse = lift     ESC to quit", True, (160, 195, 235))
-    screen.blit(hint, (24, 44))
-    score_text = font.render(f"Score: {score}", True, (250, 220, 140))
-    screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
-    best_text = font.render(f"Best: {best_score}", True, (190, 225, 255))
-    screen.blit(best_text, best_text.get_rect(topright=(WIDTH - 24, 44)))
+    if started:
+        title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
+        screen.blit(title, (24, 18))
+        hint = font.render("SPACE / W / UP / mouse = lift     ESC to quit", True, (160, 195, 235))
+        screen.blit(hint, (24, 44))
+        score_text = font.render(f"Score: {score}", True, (250, 220, 140))
+        screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
+        best_text = font.render(f"Best: {best_score}", True, (190, 225, 255))
+        screen.blit(best_text, best_text.get_rect(topright=(WIDTH - 24, 44)))
+
+    if not started:
+        name = big_font.render("SantaSim", True, (255, 255, 255))
+        screen.blit(name, name.get_rect(center=(WIDTH // 2, 170)))
+        tagline = font.render("Fly the sleigh through the ice", True, (230, 240, 255))
+        screen.blit(tagline, tagline.get_rect(center=(WIDTH // 2, 225)))
+
+        blink = (pygame.time.get_ticks() // 500) % 2 == 0
+        color = (255, 215, 90) if blink else (255, 245, 200)
+        prompt = font.render("Press SPACE / W / UP or click to start", True, color)
+        screen.blit(prompt, prompt.get_rect(center=(WIDTH // 2, 330)))
+
+        best = font.render(f"Best: {best_score}", True, (160, 195, 235))
+        screen.blit(best, best.get_rect(center=(WIDTH // 2, 368)))
 
     if not alive:
         label = "NEW BEST!" if new_best else "GAME OVER"
