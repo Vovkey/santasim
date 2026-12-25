@@ -59,6 +59,7 @@ for _ in range(110):
 towers = []
 spawn_timer = 0.7
 alive = True
+score = 0
 
 def draw_sleigh(surface, cx, cy, tilt):
     sprite = pygame.Surface((150, 150), pygame.SRCALPHA)
@@ -96,6 +97,7 @@ while running:
             towers.clear()
             spawn_timer = 0.7
             alive = True
+            score = 0
 
     if alive:
         keys = pygame.key.get_pressed()
@@ -126,7 +128,7 @@ while running:
             )
             top_teeth = make_icicles()
             bottom_teeth = make_icicles()
-            towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth])
+            towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False])
             spawn_timer = SPAWN_INTERVAL
 
         for tower in towers:
@@ -145,6 +147,12 @@ while running:
             if overlaps_x and (above_gap or below_gap):
                 alive = False
                 break
+
+        ship_left = x - SHIP_W / 2
+        for tower in towers:
+            if not tower[4] and tower[0] + TOWER_WIDTH < ship_left:
+                tower[4] = True
+                score += 1
 
 
         for flake in snow:
@@ -211,9 +219,11 @@ while running:
     screen.blit(title, (24, 18))
     hint = font.render("SPACE / W / UP / mouse = lift     ESC to quit", True, (160, 195, 235))
     screen.blit(hint, (24, 44))
+    score_text = font.render(f"Score: {score}", True, (250, 220, 140))
+    screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
 
     if not alive:
-        over = font.render("GAME OVER - press R to restart", True, (255, 230, 230))
+        over = font.render(f"GAME OVER - Score: {score} - press R to restart", True, (255, 230, 230))
         box = over.get_rect(center=(WIDTH // 2, HEIGHT // 2))
         pygame.draw.rect(screen, (30, 10, 20), box.inflate(40, 24), border_radius=12)
         screen.blit(over, box)
