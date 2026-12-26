@@ -151,6 +151,17 @@ class Particles:
                 random.uniform(size[0], size[1]),
             ])
 
+    def trail(self, cx, cy):
+        self.items.append([
+            cx + random.uniform(-4.0, 4.0),
+            cy + random.uniform(-4.0, 4.0),
+            random.uniform(-30.0, 30.0),
+            random.uniform(-20.0, 40.0),
+            0.45, 0.45,
+            random.choice([(255, 215, 90), (255, 240, 180), (245, 80, 90)]),
+            random.uniform(2.0, 4.0),
+        ])
+
     def update(self, dt):
         kept = []
         for p in self.items:
@@ -327,6 +338,10 @@ while running:
         mouse = pygame.mouse.get_pressed()[0]
         holding = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP] or mouse
 
+        particles.trail(x - 34.0, y + 6.0 + random.uniform(-2.0, 2.0))
+        if holding:
+            particles.trail(x - 36.0, y + 2.0 + random.uniform(-2.0, 2.0))
+
         if holding:
             vy -= THRUST * dt
         else:
@@ -403,6 +418,7 @@ while running:
                     continue
                 alive = False
                 play(snd_crash)
+
 
         if alive:
             for b in baubles:
