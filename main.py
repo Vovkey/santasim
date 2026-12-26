@@ -51,6 +51,7 @@ snd_start = make_sound(420, 660, 0.16, 0.35)
 snd_gift = make_sound(880, 1320, 0.14, 0.35)
 snd_pass = make_sound(520, 700, 0.09, 0.25)
 snd_crash = make_sound(180, 60, 0.40, 0.45, wave="noise")
+snd_chimney = make_sound(560, 1120, 0.22, 0.4)
 
 
 GRAVITY = 1400.0
@@ -71,6 +72,10 @@ MAX_SPEED = 520.0
 
 GAP_SHRINK_PER_POINT = 4.0
 MIN_GAP_HEIGHT = 130.0
+
+CHIMNEY_W = 56.0
+CHIMNEY_H = 70.0
+CHIMNEY_SCORE = 3
 
 SHIP_W = 70.0
 SHIP_H = 26.0
@@ -182,6 +187,9 @@ for _ in range(110):
 
 towers = []
 gifts = []
+chimneys = []
+drops = []
+drop_cooldown = 0.0
 particles = Particles()
 started = False
 paused = False
@@ -213,6 +221,21 @@ def draw_sleigh(surface, cx, cy, tilt):
     rotated = pygame.transform.rotate(sprite, tilt)
     surface.blit(rotated, rotated.get_rect(center=(int(cx), int(cy))))
 
+def draw_chimney(surface, cx, mouth_y):
+    w = int(CHIMNEY_W)
+    left = int(cx - w / 2)
+    top = int(mouth_y)
+    base = int(GROUND_Y) + 4
+    pygame.draw.rect(surface, (150, 62, 54), (left, top, w, base - top))
+    pygame.draw.rect(surface, (120, 46, 40), (left + w - 10, top, 10, base - top))
+    pygame.draw.rect(surface, (196, 96, 82), (left + 5, top, 8, base - top))
+    for yy in range(top + 14, base, 14):
+        pygame.draw.line(surface, (116, 44, 38), (left, yy), (left + w, yy), 2)
+    pygame.draw.rect(surface, (60, 26, 24), (left - 4, top - 8, w + 8, 12), border_radius=3)
+    pygame.draw.rect(surface, (20, 10, 12), (left + 4, top - 5, w - 6, 6))
+    pygame.draw.rect(surface, (245, 250, 255), (left - 5, top - 11, w + 10, 5), border_radius=2)
+
+
 running = True
 while running:
     dt = min(clock.tick(60) / 1000.0, 0.05)
@@ -229,6 +252,9 @@ while running:
             spawn_timer = 0.7
             score = 0
             gifts = []
+            chimneys = []
+            drops = []
+            drop_cooldown = 0.0
             particles.clear()
             alive = True
             new_best = False
@@ -243,6 +269,12 @@ while running:
             paused = not paused
         if event.type == pygame.KEYDOWN and event.key == pygame.K_m:
             muted = not muted
+        if started and alive and not paused and event.type == pygame.KEYDOWN and event.key in (pygame.K_DOWN, pygame.K_s):
+            if drop_cooldown <= 0.0:
+                drops.append([x, y + 10.0, 40.0])
+                drop_cooldown = 0.35
+            else:
+                continue
 
     if alive and started and not paused:
         keys = pygame.key.get_pressed()
@@ -284,6 +316,8 @@ while running:
             if random.random() < 0.75:
                 gift_y = gap_y + random.uniform(-gap * 0.3, gap * 0.3)
                 gifts.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gift_y])
+            if score >= 2 and random.random() < 0.45:
+                chimneys.append([WIDTH + 60.0 + TOWER_WIDTH / 2 + 195, GROUND_Y - CHIMNEY_H, False])
             spawn_timer = SPAWN_INTERVAL * TOWER_SPEED / speed
 
         for tower in towers:
@@ -332,6 +366,30 @@ while running:
             elif gx > -40:
                 kept.append(gift)
         gifts = kept
+
+        drop_cooldown = max(0.0, drop_cooldown - dt)
+
+        for c in chimneys:
+            c[0] -= speed * dt
+        chimneys = [c for c in chimneys if c[0] > -60]
+
+        kept_drops = []
+        for d in drops:
+            d[0] -= speed * dt
+            d[1] += d[2] * dt
+            d[2] += 900.0 * dt
+            hit = False
+            for c in chimneys:
+                if not c[2] and abs(d[0] - c[0]) < CHIMNEY_W * 0.35 and c[1] - 10 <= d[1] <= c[1] + 24:
+                   c[2] = True
+                   score += CHIMNEY_SCORE
+                   particles.burst(c[0], c[1], [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=22, speed=240.0)
+                   play(snd_chimney)
+                   hit = True
+                   break
+            if not hit and d[1] < GROUND_Y:
+                kept_drops.append(d)
+        drops = kept_drops
 
         ship_left = x - SHIP_W / 2
         for tower in towers:
@@ -405,6 +463,15 @@ while running:
         draw_gift(screen, gift[0], gift[1])
 
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
+
+    for c in chimneys:
+        draw_chimney(screen, c[0], c[1])
+
+    for d in drops:
+        box = pygame.Rect(0, 0, 24, 24)
+        box.center = (int(d[0]), int(d[1]))
+        pygame.draw.rect(screen, (220, 50, 60), box, border_radius=4)
+        pygame.draw.rect(screen, (255, 215, 90), (box.centerx - 3, box.top, 6, 24))
 
     if alive:
         if started:
