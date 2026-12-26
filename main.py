@@ -187,6 +187,17 @@ for _ in range(110):
         random.uniform(120.0, 310.0),
     ])
 
+stars = []
+for _ in range(70):
+    stars.append([
+        random.uniform(0, WIDTH),
+        random.uniform(0, FLOOR),
+        random.choice((1, 1, 2, 2)),
+        random.uniform(0.0, 6.28),
+        random.uniform(1.5, 3.5),
+    ])
+sky_time = 0.0
+
 towers = []
 gifts = []
 chimneys = []
@@ -311,6 +322,7 @@ while running:
                 continue
 
     if alive and started and not paused:
+        sky_time += dt
         keys = pygame.key.get_pressed()
         mouse = pygame.mouse.get_pressed()[0]
         holding = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP] or mouse
@@ -492,8 +504,17 @@ while running:
             flake[1] = random.uniform(0, 20)
 
 
+    dark = (1.0 - math.cos(sky_time / 40.0 * math.tau)) / 2.0
+    sky = (int(30 + (6 - 30) * dark), int(70 + (12 - 70) * dark), int(132 + (32 - 132) * dark))
+    screen.fill(sky)
 
-    screen.fill((12, 26, 58))
+    if dark > 0.05:
+        ticks = pygame.time.get_ticks() / 1000.0
+        for star in stars:
+            tw = 0.55 + 0.45 * math.sin(ticks * star[4] + star[3])
+            glow = dark * tw
+            c = int(60 + 195 * glow)
+            pygame.draw.circle(screen, (c, min(255, c+ 10), 255), (int(star[0]), int(star[1])), star[2])
 
     for flake in snow:
         pygame.draw.circle(screen, (235, 244, 255), (int(flake[0]), int(flake[1])), flake[2])
