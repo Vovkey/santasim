@@ -52,6 +52,8 @@ snd_gift = make_sound(880, 1320, 0.14, 0.35)
 snd_pass = make_sound(520, 700, 0.09, 0.25)
 snd_crash = make_sound(180, 60, 0.40, 0.45, wave="noise")
 snd_chimney = make_sound(560, 1120, 0.22, 0.4)
+snd_tree = make_sound(660, 990, 0.18, 0.35)
+snd_shield = make_sound(320, 760, 0.30, 0.4)
 
 
 GRAVITY = 1400.0
@@ -188,6 +190,9 @@ for _ in range(110):
 towers = []
 gifts = []
 chimneys = []
+trees = []
+shield = False
+invuln = 0.0
 drops = []
 drop_cooldown = 0.0
 particles = Particles()
@@ -235,6 +240,21 @@ def draw_chimney(surface, cx, mouth_y):
     pygame.draw.rect(surface, (20, 10, 12), (left + 4, top - 5, w - 6, 6))
     pygame.draw.rect(surface, (245, 250, 255), (left - 5, top - 11, w + 10, 5), border_radius=2)
 
+def draw_tree(surface, cx, cy):
+    ticks = pygame.time.get_ticks() / 1000.0
+    cy += math.sin(ticks * 2.2 + cx * 0.02) * 0.5
+    cx = int(cx)
+    cy = int(cy)
+    pygame.draw.rect(surface, (130, 84, 50), (cx - 5, cy + 14, 10, 14))
+    pygame.draw.polygon(surface, (36, 150, 84), [(cx, cy - 34), (cx - 24, cy), (cx + 24, cy)])
+    pygame.draw.polygon(surface, (46, 180, 100), [(cx, cy - 16), (cx - 28, cy + 14), (cx + 28, cy + 14)])
+    pygame.draw.rect(surface, (255, 255, 255), (cx - 20, cy + 8, 40, 4))
+    pygame.draw.circle(surface, (255, 215, 90), (cx, cy - 36), 5)
+    pygame.draw.circle(surface, (245, 80, 90), (cx - 12, cy + 2), 4)
+    pygame.draw.circle(surface, (190, 235, 255), (cx + 13, cy + 4), 4)
+    pygame.draw.circle(surface, (255, 215, 90), (cx + 6, cy - 12), 4)
+
+
 
 running = True
 while running:
@@ -253,6 +273,9 @@ while running:
             score = 0
             gifts = []
             chimneys = []
+            trees = []
+            shield = False
+            invuln = 0.0
             drops = []
             drop_cooldown = 0.0
             particles.clear()
@@ -318,6 +341,8 @@ while running:
                 gifts.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gift_y])
             if score >= 2 and random.random() < 0.45:
                 chimneys.append([WIDTH + 60.0 + TOWER_WIDTH / 2 + 195, GROUND_Y - CHIMNEY_H, False])
+            if drift == 0.0 and score >= 4 and random.random() < 0.16:
+                trees.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gap_y])
             spawn_timer = SPAWN_INTERVAL * TOWER_SPEED / speed
 
         for tower in towers:
@@ -342,15 +367,15 @@ while running:
             above_gap = ship_rect.top < gap_top
             below_gap = ship_rect.bottom > gap_bottom
             if overlaps_x and (above_gap or below_gap):
+                if shield or invuln > 0.0:
+                    if shield:
+                        shield = False
+                        invuln = 1.5
+                        particles.burst(x, y, [(120, 230, 140), (190, 235, 255), (255, 255, 255)], count=26, speed=280.0)
+                        play(snd_shield)
+                    continue
                 alive = False
                 play(snd_crash)
-                particles.burst(x, y, [(255, 255, 255), (190, 235, 255), (96, 166, 218)], count=30, speed=300.0)
-                particles.burst(x, y, [(220, 50, 60), (245, 80, 90), (255, 215, 90), (255, 230, 130)], count=26, speed=360.0, size=(5.0, 11.0))
-                if score > best_score:
-                    best_score = score
-                    new_best = True
-                    save_best_score(best_score)
-                break
 
         for gift in gifts:
             gift[0] -= speed * dt
@@ -390,6 +415,23 @@ while running:
             if not hit and d[1] < GROUND_Y:
                 kept_drops.append(d)
         drops = kept_drops
+
+        invuln = max(0.0, invuln - dt)
+
+        for tree in trees:
+            tree[0] -= speed * dt
+
+        kept_trees = []
+        for tree in trees:
+            tx2, ty2 = tree[0], tree[1]
+            tree_rect = pygame.Rect(int(tx2 - 16), int(ty2 - 16), 32, 32)
+            if alive and tree_rect.colliderect(ship_rect) and not shield and invuln <= 0.0:
+                shield = True
+                particles.burst(tx2, ty2, [(120, 230, 140), (255, 215, 90), (255, 255, 255)], count=18, speed=220.0)
+                play(snd_tree)
+            elif tx2 > -40:
+                kept_trees.append(tree)
+        trees = kept_trees
 
         ship_left = x - SHIP_W / 2
         for tower in towers:
@@ -462,6 +504,9 @@ while running:
     for gift in gifts:
         draw_gift(screen, gift[0], gift[1])
 
+    for tree in trees:
+        draw_tree(screen, tree[0], tree[1])
+
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
     for c in chimneys:
@@ -480,13 +525,17 @@ while running:
         else:
             sway = math.sin(pygame.time.get_ticks() / 1000.0 * 1.8)
             draw_sleigh(screen, x, y + sway * 6.0, sway * 8.0)
+        if started and (shield or invuln > 0.0):
+            ring_color = (120, 230, 140) if shield else (255, 215, 90)
+            pygame.draw.circle(screen, ring_color, (int(x), int(y)), 46, 3)
+            pygame.draw.circle(screen, (255, 255, 255), (int(x), int(y)), 50, 1)
 
     particles.draw(screen)
 
     if started:
         title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
         screen.blit(title, (24, 18))
-        hint = font.render("SPACE / W / UP / mouse = lift   P = pause  M = mute  ESC to quit", True, (160, 195, 235))
+        hint = font.render("SPACE / W / UP / mouse = lift  S / DOWN = Drop gift  P = pause  M = mute  ESC to quit", True, (160, 195, 235))
         screen.blit(hint, (24, 44))
         score_text = font.render(f"Score: {score}", True, (250, 220, 140))
         screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
