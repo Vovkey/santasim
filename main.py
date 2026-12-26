@@ -242,18 +242,15 @@ def draw_chimney(surface, cx, mouth_y):
 
 def draw_tree(surface, cx, cy):
     ticks = pygame.time.get_ticks() / 1000.0
-    cy += math.sin(ticks * 2.2 + cx * 0.02) * 0.5
+    cy += math.sin(ticks * 2.2 + cx * 0.02) * 4.0
     cx = int(cx)
     cy = int(cy)
-    pygame.draw.rect(surface, (130, 84, 50), (cx - 5, cy + 14, 10, 14))
-    pygame.draw.polygon(surface, (36, 150, 84), [(cx, cy - 34), (cx - 24, cy), (cx + 24, cy)])
-    pygame.draw.polygon(surface, (46, 180, 100), [(cx, cy - 16), (cx - 28, cy + 14), (cx + 28, cy + 14)])
-    pygame.draw.rect(surface, (255, 255, 255), (cx - 20, cy + 8, 40, 4))
-    pygame.draw.circle(surface, (255, 215, 90), (cx, cy - 36), 5)
-    pygame.draw.circle(surface, (245, 80, 90), (cx - 12, cy + 2), 4)
-    pygame.draw.circle(surface, (190, 235, 255), (cx + 13, cy + 4), 4)
-    pygame.draw.circle(surface, (255, 215, 90), (cx + 6, cy - 12), 4)
-
+    pygame.draw.rect(surface, (130, 84, 50), (cx - 3, cy + 9, 6, 8))
+    pygame.draw.polygon(surface, (36, 150, 84), [(cx, cy - 20), (cx - 14, cy + 1), (cx + 14, cy + 1)])
+    pygame.draw.polygon(surface, (46, 180, 100), [(cx, cy - 9), (cx - 16, cy + 11), (cx + 16, cy + 11)])
+    pygame.draw.circle(surface, (255, 215, 90), (cx, cy - 21), 3)
+    pygame.draw.circle(surface, (245, 80, 90), (cx - 7, cy + 2), 2)
+    pygame.draw.circle(surface, (190, 235, 255), (cx + 7, cy + 3), 2)
 
 
 running = True
@@ -336,12 +333,13 @@ while running:
                 drift = random.uniform(22.0, 42.0)
                 drift_speed = random.uniform(1.0, 1.6)
             towers.append([WIDTH + 60.0, gap_y, top_teeth, bottom_teeth, False, gap, gap_y, drift, drift_speed, random.uniform(0.0, 6.28)])
-            if random.random() < 0.75:
+            has_gift = random.random() < 0.75
+            if has_gift:
                 gift_y = gap_y + random.uniform(-gap * 0.3, gap * 0.3)
                 gifts.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gift_y])
             if score >= 2 and random.random() < 0.45:
                 chimneys.append([WIDTH + 60.0 + TOWER_WIDTH / 2 + 195, GROUND_Y - CHIMNEY_H, False])
-            if drift == 0.0 and score >= 4 and random.random() < 0.16:
+            if drift == 0.0 and not has_gift and score >= 4 and random.random() < 0.65:
                 trees.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gap_y])
             spawn_timer = SPAWN_INTERVAL * TOWER_SPEED / speed
 
@@ -424,7 +422,7 @@ while running:
         kept_trees = []
         for tree in trees:
             tx2, ty2 = tree[0], tree[1]
-            tree_rect = pygame.Rect(int(tx2 - 16), int(ty2 - 16), 32, 32)
+            tree_rect = pygame.Rect(int(tx2 - 12), int(ty2 - 12), 24, 24)
             if alive and tree_rect.colliderect(ship_rect) and not shield and invuln <= 0.0:
                 shield = True
                 particles.burst(tx2, ty2, [(120, 230, 140), (255, 215, 90), (255, 255, 255)], count=18, speed=220.0)
