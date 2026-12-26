@@ -418,6 +418,13 @@ while running:
                     continue
                 alive = False
                 play(snd_crash)
+                particles.burst(x, y, [(255, 255, 255), (190, 235, 255), (96, 166, 218)], count= 30, speed=300.0)
+                particles.burst(x, y, [(220, 50, 60), (245, 80, 90), (255, 215, 90), (255, 230, 130)], count=26, speed=360.0, size=(5.0, 11.0))
+                if score > best_score:
+                    best_score = score
+                    new_best = True
+                    save_best_score(best_score)
+                break
 
 
         if alive:
