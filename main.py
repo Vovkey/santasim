@@ -190,6 +190,7 @@ for _ in range(110):
 towers = []
 gifts = []
 chimneys = []
+baubles = []
 trees = []
 shield = False
 invuln = 0.0
@@ -252,6 +253,18 @@ def draw_tree(surface, cx, cy):
     pygame.draw.circle(surface, (245, 80, 90), (cx - 7, cy + 2), 2)
     pygame.draw.circle(surface, (190, 235, 255), (cx + 7, cy + 3), 2)
 
+def draw_bauble(surface, anchor_x, ball_y, phase):
+    swing = math.sin(pygame.time.get_ticks() / 1000.0 * 2.4 + phase) * 22.0
+    bx = int(anchor_x + swing)
+    by = int(ball_y)
+    ax = int(anchor_x)
+    ay = int(ball_y - 45)
+    pygame.draw.line(surface, (220, 230, 245), (ax, ay), (bx, by), 2)
+    pygame.draw.circle(surface, (200, 40, 56), (bx, by), 12)
+    pygame.draw.circle(surface, (245, 90, 100), (bx - 4, by - 4), 5)
+    pygame.draw.circle(surface, (255, 230, 160), (bx - 5, by - 5), 2)
+    pygame.draw.rect(surface, (255, 215, 90), (bx - 4, by - 16, 8, 5), border_radius=2)
+
 
 running = True
 while running:
@@ -270,6 +283,7 @@ while running:
             score = 0
             gifts = []
             chimneys = []
+            baubles = []
             trees = []
             shield = False
             invuln = 0.0
@@ -339,7 +353,10 @@ while running:
                 gifts.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gift_y])
             if score >= 2 and random.random() < 0.45:
                 chimneys.append([WIDTH + 60.0 + TOWER_WIDTH / 2 + 195, GROUND_Y - CHIMNEY_H, False])
-            if drift == 0.0 and not has_gift and score >= 4 and random.random() < 0.65:
+            has_bauble = drift == 0.0 and score >= 6 and random.random() < 0.3
+            if has_bauble:
+                baubles.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gap_y - gap / 2 + 45, random.uniform(0.0, 6.28)])
+            if drift == 0.0 and not has_gift and not has_bauble and score >= 4 and random.random() < 0.65:
                 trees.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gap_y])
             spawn_timer = SPAWN_INTERVAL * TOWER_SPEED / speed
 
@@ -374,6 +391,27 @@ while running:
                     continue
                 alive = False
                 play(snd_crash)
+
+        if alive:
+            for b in baubles:
+                bx = b[0] + math.sin(pygame.time.get_ticks() / 1000.0 * 2.4 + b[2]) * 22.0
+                b_rect = pygame.Rect(int(bx - 10), int(b[1] - 10), 20, 20)
+                if b_rect.colliderect(ship_rect):
+                    if shield or invuln > 0.0:
+                        if shield:
+                            shield = False
+                            invuln = 1.5
+                            particles.burst(x, y, [(120, 230, 140), (190, 235, 255), (255, 255, 255)], count=26, speed=280.0)
+                    else:
+                        alive = False
+                        play(snd_crash)
+                        particles.burst(bx, b[1], [(255, 240, 200), (245, 200, 120), (220, 50, 60)], count=24, speed=280.0)
+                        particles.burst(x, y, [(220, 50, 60), (245, 80, 90), (255, 215, 90), (255, 230, 130)], count=26, speed=360.0, size=(5.0, 11.0))
+                        if score > best_score:
+                            best_score = score
+                            new_best = True
+                            save_best_score(best_score)
+                    break
 
         for gift in gifts:
             gift[0] -= speed * dt
@@ -430,6 +468,10 @@ while running:
             elif tx2 > -40:
                 kept_trees.append(tree)
         trees = kept_trees
+
+        for b in baubles:
+            b[0] -= speed * dt
+        baubles = [b for b in baubles if b[0] > -40]
 
         ship_left = x - SHIP_W / 2
         for tower in towers:
@@ -498,6 +540,9 @@ while running:
                 (tip_x, tip_y),
             ])
             pygame.draw.line(screen, (240, 250, 255), (tx + off + 3, block_top - 3), (tip_x, tip_y + 3), 2)
+
+    for b in baubles:
+        draw_bauble(screen, b[0], b[1], b[2])
 
     for gift in gifts:
         draw_gift(screen, gift[0], gift[1])
