@@ -227,6 +227,10 @@ alive = True
 score = 0
 best_score = load_best_score()
 new_best = False
+over_time = -1.0
+fall_vy = 0.0
+fall_tilt = 0.0
+
 
 def draw_sleigh(surface, cx, cy, tilt):
     sprite = pygame.Surface((150, 150), pygame.SRCALPHA)
@@ -297,7 +301,15 @@ while running:
             running = False
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             running = False
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_r and not alive:
+        restart = False
+        if not alive:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                restart = True
+            if over_time >= 0.8 and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_RETURN):
+                restart = True
+            if over_time >= 0.8 and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                restart = True
+        if restart:
             y = (TOP + FLOOR) / 2.0
             vy = 0.0
             towers.clear()
@@ -315,6 +327,10 @@ while running:
             alive = True
             new_best = False
             paused = False
+            over_time = -1.0
+            fall_vy = 0.0
+            fall_tilt = 0.0
+
         if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
             started = True
             play(snd_start)
@@ -515,6 +531,24 @@ while running:
                 score += 1
                 play(snd_pass)
 
+    if started and not alive:
+        if over_time < 0.0:
+            over_time = 0.0
+            fall_vy = min(vy, -220.0)
+            fall_tilt = 0.0
+        over_time += dt
+        fall_vy += 1700.0 * dt
+        y += fall_vy * dt
+        fall_tilt = min(78, fall_tilt + 150.0 * dt)
+        if y >= FLOOR:
+            y = FLOOR
+            if fall_vy > 280.0:
+                fall_vy = -fall_vy * 0.35
+                particles.burst(x, FLOOR + 10.0, [(235, 244, 255), (190, 225, 255), (255, 255, 255)], count=14, speed=220.0)
+            else:
+                fall_vy = 0.0
+
+
     particles.update(dt)
 
     for flake in snow:
@@ -616,6 +650,8 @@ while running:
             ring_color = (120, 230, 140) if shield else (255, 215, 90)
             pygame.draw.circle(screen, ring_color, (int(x), int(y)), 46, 3)
             pygame.draw.circle(screen, (255, 255, 255), (int(x), int(y)), 50, 1)
+    elif started:
+        draw_sleigh(screen, x, y, fall_tilt)
 
     particles.draw(screen)
 
@@ -652,12 +688,34 @@ while running:
         p_hint = font.render("Press P to resume", True, (255, 215, 90))
         screen.blit(p_hint, p_hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 30)))
 
-    if not alive:
+    if not alive and over_time >= 0.8:
+        t = min(1.0, (over_time - 0.8) / 0.35)
+        ease = t * t * (3.0 - 2.0 * t)
+        dim = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        dim.fill((8, 12, 30, int(170 * ease)))
+        screen.blit(dim, (0, 0))
+
+        cy = HEIGHT // 2 + 10 - int(50 * (1.0 - ease))
+        panel = pygame.Rect(0, 0, 480, 250)
+        panel.center = (WIDTH // 2, cy)
+        pygame.draw.rect(screen, (18, 28, 58), panel, border_radius=20)
+        pygame.draw.rect(screen, (255, 215, 90), panel, 3, border_radius=20)
+
         label = "NEW BEST!" if new_best else "GAME OVER"
-        over = font.render(f"{label} | Score: {score} | Best: {best_score}  -  press R to restart", True, (255, 230, 230))
-        box = over.get_rect(center=(WIDTH // 2, HEIGHT // 2))
-        pygame.draw.rect(screen, (30, 10, 20), box.inflate(40, 24), border_radius=12)
-        screen.blit(over, box)
+        label_color = (255, 215, 90) if new_best else (255, 230, 230)
+        heading = big_font.render(label, True, label_color)
+        screen.blit(heading, heading.get_rect(center=(panel.centerx, panel.top + 62)))
+
+        s_line = font.render(f"Score: {score}", True, (255, 255, 255))
+        screen.blit(s_line, s_line.get_rect(center=(panel.centerx, panel.top + 112)))
+        b_line = font.render(f"Best: {best_score}", True, (160, 195, 235))
+        screen.blit(b_line, b_line.get_rect(center=(panel.centerx, panel.top + 156)))
+
+        if t >= 1.0:
+            blink = (pygame.time.get_ticks() // 450) % 2 == 0
+            color = (255, 215, 90) if blink else (255, 248, 220)
+            prompt = font.render("Press SPACE or R to play again", True, color)
+            screen.blit(prompt, prompt.get_rect(center=(panel.centerx, panel.top + 208)))
 
     pygame.display.flip()
 
