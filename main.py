@@ -99,6 +99,12 @@ UPGRADE_COSTS = {
     "start": (10, 22, 40),
 }
 
+BOSS_X = 690.0
+BOSS_FIRST = 15
+BOSS_EVERY = 20
+BOSS_HP = 5
+BOSS_SCORE = 12
+
 SHIP_W = 70.0
 SHIP_H = 26.0
 
@@ -300,6 +306,9 @@ wind_target = 0.0
 banner_text = ""
 banner_color = (255, 255, 255)
 banner_timer = 0.0
+boss = None
+boss_flash = 0.0
+next_boss = BOSS_FIRST
 
 
 def draw_sleigh(surface, cx, cy, tilt):
@@ -385,6 +394,50 @@ def draw_snowman(surface, cx, base_y, cooldown):
     else:
         pygame.draw.line(surface, (120, 82, 50), (cx + 18, by - 28), (cx + 34, by - 40), 3)
 
+def draw_boss(surface, cx, cy, hp, max_hp, cooldown, flash):
+    cx = int(cx)
+    cy = int(cy)
+    if flash > 0.0:
+        glow = pygame.Surface((180, 220), pygame.SRCALPHA)
+        pygame.draw.circle(glow, (255, 255, 255, 150), (90, 110), 70)
+        surface.blit(glow, (cx - 90, cy - 110))
+    for r, oy in ((44, 46), (33, 2), (24, -36)):
+        pygame.draw.circle(surface, (245, 250, 255), (cx, cy + oy), r)
+        pygame.draw.circle(surface, (170, 200, 230), (cx, cy + oy), r, 3)
+    pygame.draw.line(surface, (110, 72, 44), (cx - 30, cy + 4), (cx - 66, cy - 24), 5)
+    pygame.draw.line(surface, (110, 72, 44), (cx - 66, cy - 24), (cx - 76, cy - 42), 4)
+    pygame.draw.line(surface, (110, 72, 44), (cx - 66, cy - 24), (cx - 80, cy - 18), 4)
+    pygame.draw.line(surface, (110, 72, 44), (cx + 30, cy + 4), (cx + 66, cy - 24), 5)
+    pygame.draw.line(surface, (110, 72, 44), (cx + 66, cy - 24), (cx + 76, cy - 42), 4)
+    pygame.draw.line(surface, (110, 72, 44), (cx + 66, cy - 24), (cx + 80, cy - 18), 4)
+    pygame.draw.rect(surface, (28, 32, 50), (cx - 30, cy - 64, 60, 9), border_radius=3)
+    pygame.draw.rect(surface, (28, 32, 50), (cx - 20, cy - 86, 40, 24), border_radius=4)
+    pygame.draw.rect(surface, (220, 50, 60), (cx - 20, cy - 70, 40, 6))
+    pygame.draw.circle(surface, (20, 24, 38), (cx - 9, cy - 42), 4)
+    pygame.draw.circle(surface, (20, 24, 38), (cx + 9, cy - 42), 4)
+    pygame.draw.line(surface, (20, 24, 38), (cx - 16, cy - 50), (cx - 5, cy - 46), 3)
+    pygame.draw.line(surface, (20, 24, 38), (cx + 16, cy - 50), (cx + 5, cy - 46), 3)
+    pygame.draw.polygon(surface, (255, 150, 50), [(cx, cy - 38), (cx + 24, cy - 32), (cx, cy - 28)])
+    for i in range(5):
+        pygame.draw.circle(surface, (20, 24, 38), (cx - 10 + i * 5, cy - 22 + abs(i - 2) * 2), 2)
+    for oy in (-8, 5, 18):
+        pygame.draw.circle(surface, (20, 24, 28), (cx, cy + oy), 4)
+    if cooldown < 0.45:
+        pygame.draw.circle(surface, (250, 252, 255), (cx - 58, cy - 44), 12)
+        pygame.draw.circle(surface, (180, 212, 240), (cx - 58, cy - 44), 12, 2)
+    bar_w = 130
+    bx = cx - bar_w // 2
+    by = cy - 118
+    pygame.draw.rect(surface, (16, 26, 52), (bx, by, bar_w, 14), border_radius=7)
+    fill = int((bar_w - 4) * max(0.0, hp) / max_hp)
+    if fill > 0:
+        pygame.draw.rect(surface, (245, 80, 90), (bx + 2, by + 2, fill, 10), border_radius=5)
+    pygame.draw.rect(surface, (255, 215, 90), (bx, by, bar_w, 14), 2, border_radius=7)
+    label = font.render("BOSS", True, (255, 190, 190))
+    surface.blit(label, label.get_rect(midbottom=(cx, by - 2)))
+
+
+
 running = True
 while running:
     dt = min(clock.tick(60) / 1000.0, 0.05)
@@ -439,6 +492,9 @@ while running:
             wind = 0.0
             wind_target = 0.0
             banner_timer = 0.0
+            boss = None
+            boss_flash = 0.0
+            next_boss = BOSS_FIRST
             started = not to_title
 
         if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
@@ -520,6 +576,37 @@ while running:
             if combo_timer == 0.0:
                 combo = 0
 
+        if boss is None and score >= next_boss:
+            boss = [WIDTH + 70.0, 300.0, BOSS_HP, BOSS_HP, 2.6, random.uniform(0.0, 6.28), False]
+            banner_text = "BOSS SNOWMAN! Throw gifts at him!"
+            banner_color = (255, 150, 150)
+            banner_timer = 2.4
+            play(snd_magic)
+        if boss is not None:
+            boss_flash = max(0.0, boss_flash - dt)
+            if boss[6]:
+                boss[0] += 60.0 * dt
+                boss[1] -= 260.0 * dt
+                if boss[1] < -130.0:
+                    boss = None
+                    spawn_timer = 1.0
+            else:
+                if boss[0] > BOSS_X:
+                    boss[0] = max(BOSS_X, boss[0] - 300.0 * dt)
+                else:
+                    boss[1] = 300.0 + math.sin(sky_time * 1.6 + boss[5]) * 70.0
+                    boss[4] -= dt
+                    if boss[4] <= 0.0:
+                        boss[4] = 1.6
+                        sx = boss[0] - 44.0
+                        sy = boss[1] - 18.0
+                        dx = x - sx
+                        dy = y - sy
+                        dist = math.hypot(dx, dy)
+                        if dist > 1.0:
+                            travel = dist / 300.0
+                            snowballs.append([sx, sy, dx / travel, (dy - 0.5 * 300.0 * travel * travel) / travel])
+                            play(snd_throw)
 
 
         keys = pygame.key.get_pressed()
@@ -551,8 +638,9 @@ while running:
             vy = 0.0
 
         speed = min(MAX_SPEED, TOWER_SPEED + (0.5 * score) * SPEED_PER_POINT)
-        spawn_timer -= dt
-        if spawn_timer <= 0:
+        if boss is None:
+            spawn_timer -= dt
+        if boss is None and spawn_timer <= 0:
             gap = max(MIN_GAP_HEIGHT, GAP_HEIGHT - score * GAP_SHRINK_PER_POINT + up_gap * GAP_PER_LEVEL)
             gap_y = random.uniform(
                 TOP + gap/ 2 + 20,
@@ -670,10 +758,28 @@ while running:
 
         kept_drops = []
         for d in drops:
-            d[0] -= speed * dt
-            d[1] += d[2] * dt
-            d[2] += 900.0 * dt
+            if boss is not None and not boss[6]:
+                d[0] += (boss[0] - 40.0 - d[0]) * min(1.0, dt * 5.0)
+                d[1] += (boss[1] - 20.0 - d[1]) * min(1.0, dt * 5.0)
+                d[2] = 0.0
+            else:
+                d[0] -= speed * dt
+                d[1] += d[2] * dt
+                d[2] += 900.0 * dt
             hit = False
+            if boss is not None and not boss[6] and abs(d[0] - boss[0]) < 62 and abs(d[1] - boss[1]) < 92:
+                boss[2] -= 1
+                boss_flash = 0.25
+                hit = True
+                particles.burst(d[0], d[1], [(245, 250, 255), (255, 215, 90), (255, 255, 255)], count=18, speed=220.0)
+                play(snd_chimney)
+                if boss[2] <= 0:
+                    boss[6] = True
+                    next_boss = score + BOSS_EVERY
+                    bump_combo(BOSS_SCORE)
+                    particles.burst(boss[0], boss[1], [(245, 250, 255), (255, 215, 90), (245, 80, 90), (255, 255, 255)], count=50, speed=360, size=(4.0, 9.0))
+                    play(snd_magic)
+
             for s in snowmen:
                 if s[2] and abs(d[0] - s[0]) < 28 and d[1] > GROUND_Y - 78:
                     s[2] = False
@@ -924,6 +1030,9 @@ while running:
         by = int(ball[1])
         pygame.draw.circle(screen, (190, 220, 245), (bx, by), 10)
         pygame.draw.circle(screen, (250, 252, 255), (bx - 2, by - 2), 7)
+
+    if boss is not None:
+        draw_boss(screen, boss[0], boss[1], boss[2], boss[3], boss[4], boss_flash)
 
     if alive:
         if started:
