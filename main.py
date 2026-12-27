@@ -883,8 +883,10 @@ while running:
     if started:
         title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
         screen.blit(title, (24, 18))
-        hint = font.render("SPACE / W / UP / mouse = lift  S / DOWN = Drop gift  E / F = Magic  P = pause  M = mute  ESC to quit", True, (160, 195, 235))
+        hint = font.render("SPACE / W / UP / Click = lift   S / DOWN = Drop gift  ESC = quit", True, (160, 195, 235))
         screen.blit(hint, (24, 44))
+        hint2 = font.render("E / F = Magic   P = pause   M = mute", True, (160, 195, 235))
+        screen.blit(hint2, (24, 66))
         score_text = font.render(f"Score: {score}", True, (250, 220, 140))
         screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
         best_text = font.render(f"Best: {best_score}", True, (190, 225, 255))
@@ -894,12 +896,12 @@ while running:
             heat = min(1.0, combo / 20.0)
             combo_col = (255, int(215 - 120 * heat), int(90 - 60 * heat))
             combo_txt = font.render(f"Combo x{combo}", True, combo_col)
-            screen.blit(combo_txt, (24, 70))
+            screen.blit(combo_txt, (24, 92))
             bar_w2 = 120
             fill_w2 = int(bar_w2 * (combo_timer / COMBO_TIME))
-            pygame.draw.rect(screen, (16, 26, 52), (24, 96, bar_w2, 8), border_radius=4)
+            pygame.draw.rect(screen, (16, 26, 52), (24, 118, bar_w2, 8), border_radius=4)
             if fill_w2 > 0:
-                pygame.draw.rect(screen, combo_col, (24, 96, fill_w2, 8), border_radius=4)
+                pygame.draw.rect(screen, combo_col, (24, 118, fill_w2, 8), border_radius=4)
 
         if banner_timer > 0.0 and started and alive:
             fade = min(1.0, banner_timer / 0.4)
