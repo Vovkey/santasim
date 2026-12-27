@@ -650,8 +650,8 @@ while running:
                     vx = -(200.0 + speed * 0.3)
                     t_hit = (x - sx) / vx
                     if t_hit > 0.15:
-                        vy = (y - sy - 0.5 * 300.0 * t_hit * t_hit) / t_hit
-                        snowballs.append([sx, sy, vx, max(-360.0, min(240.0, vy))])
+                        bvy = (y - sy - 0.5 * 300.0 * t_hit * t_hit) / t_hit
+                        snowballs.append([sx, sy, vx, max(-360.0, min(240.0, bvy))])
                         play(snd_throw)
         snowmen = [s for s in snowmen if s[2] and s[0] > -60]
 
