@@ -13,6 +13,7 @@ pygame.display.set_caption("SantaSim")
 clock = pygame.time.Clock()
 font = pygame.font.Font(None, 26)
 big_font = pygame.font.Font(None, 96)
+mid_font = pygame.font.Font(None, 48)
 
 try:
     pygame.mixer.quit()
@@ -230,6 +231,13 @@ new_best = False
 over_time = -1.0
 fall_vy = 0.0
 fall_tilt = 0.0
+weather = "clear"
+weather_timer = 10.0
+wind = 0.0
+wind_target = 0.0
+banner_text = ""
+banner_color = (255, 255, 255)
+banner_timer = 0.0
 
 
 def draw_sleigh(surface, cx, cy, tilt):
@@ -330,6 +338,11 @@ while running:
             over_time = -1.0
             fall_vy = 0.0
             fall_tilt = 0.0
+            weather = "clear"
+            weather_timer = 10.0
+            wind = 0.0
+            wind_target = 0.0
+            banner_timer = 0.0
 
         if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
             started = True
@@ -350,6 +363,35 @@ while running:
 
     if alive and started and not paused:
         sky_time += dt
+        if score >= 3:
+            weather_timer -= dt
+            if weather_timer <= 0.0:
+                if weather == "clear":
+                    weather = "storm" if random.random() < 0.5 else "aurora"
+                else:
+                    weather = "clear"
+                if weather == "storm":
+                    weather_timer = 9.0
+                    banner_text = "SNOWSTORM! Hold on tight"
+                    banner_color = (190, 225, 225)
+                elif weather == "aurora":
+                    weather_timer = 8.0
+                    banner_text = "AURORA! Gifts give +1 extra"
+                    banner_color = (120, 255, 190)
+                else:
+                    weather_timer = 12.0
+                    banner_text = "Clear skies"
+                    banner_color = (255, 215, 90)
+                banner_timer = 2.5
+        if weather == "storm":
+            wind_target = math.sin(sky_time * 2.1) * 300.0 + math.sin(sky_time * 3.7) * 130.0
+        else:
+            wind_target = 0.0
+        wind += (wind_target - wind) * min(1.0, dt * 1.8)
+        banner_timer = max(0.0, banner_timer - dt)
+
+
+
         keys = pygame.key.get_pressed()
         mouse = pygame.mouse.get_pressed()[0]
         holding = keys[pygame.K_SPACE] or keys[pygame.K_w] or keys[pygame.K_UP] or mouse
@@ -362,6 +404,7 @@ while running:
             vy -= THRUST * dt
         else:
             vy += GRAVITY * dt
+        vy += wind * dt
 
 
         vy = max(-MAX_RISE, min(MAX_FALL, vy))
@@ -472,7 +515,7 @@ while running:
             gx, gy = gift[0], gift[1]
             gift_rect = pygame.Rect(int(gx - 14), int(gy - 14), 28, 28)
             if alive and gift_rect.colliderect(ship_rect):
-                score += 1
+                score += 2 if weather == "aurora" else 1
                 play(snd_gift)
                 particles.burst(gx, gy, [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=14, speed=200.0)
             elif gx > -40:
@@ -551,9 +594,10 @@ while running:
 
     particles.update(dt)
 
+    snow_mul = 1.9 if (started and weather == "storm") else 1.0
     for flake in snow:
         flake[0] -= flake[3] * dt
-        flake[1] += (10.0 + flake[3] * 0.08) * dt
+        flake[1] += (10.0 + flake[3] * 0.08) * dt * snow_mul
         if flake[0] < -4:
             flake[0] = WIDTH + 4
             flake[1] = random.uniform(0, FLOOR + 24)
@@ -563,6 +607,11 @@ while running:
 
     dark = (1.0 - math.cos(sky_time / 40.0 * math.tau)) / 2.0
     sky = (int(30 + (6 - 30) * dark), int(70 + (12 - 70) * dark), int(132 + (32 - 132) * dark))
+
+    if weather == "storm":
+        sky = (max(0, sky[0] - 8), max(0, sky[1] - 12), max(0, sky[2] - 18))
+    elif weather == "aurora":
+        sky = (max(0, sky[0] - 12), min(255, sky[1] + 22), min(255, sky[2] + 8))
     screen.fill(sky)
 
     if dark > 0.05:
@@ -573,8 +622,24 @@ while running:
             c = int(60 + 195 * glow)
             pygame.draw.circle(screen, (c, min(255, c+ 10), 255), (int(star[0]), int(star[1])), star[2])
 
+    if started and weather == "aurora":
+        now = pygame.time.get_ticks() / 1000.0
+        glow = pygame.Surface((WIDTH, 240), pygame.SRCALPHA)
+        ribbon_colors = [(80, 255, 180), (110, 160, 255), (255, 130, 220)]
+        for j, col in enumerate(ribbon_colors):
+            pts = []
+            for px in range(-20, WIDTH + 40, 20):
+                py = 70 + j * 34 + math.sin(px * 0.012 + now * (0.7 + j * 0.25) + j * 1.7) * 26.0
+                pts.append((px, int(py)))
+            pygame.draw.lines(glow, col + (120,), False, pts, 12)
+            pygame.draw.lines(glow, col + (180,), False, pts, 4)
+        screen.blit(glow, (0, 0))
+
     for flake in snow:
-        pygame.draw.circle(screen, (235, 244, 255), (int(flake[0]), int(flake[1])), flake[2])
+        if snow_mul > 1.0:
+            pygame.draw.line(screen, (235, 244, 255), (int(flake[0]), int(flake[1])), (int(flake[0] + 14), int(flake[1] - 7)), flake[2])
+        else:
+            pygame.draw.circle(screen, (235, 244, 255), (int(flake[0]), int(flake[1])), flake[2])
 
     for tower in towers:
         tx = int(tower[0])
@@ -664,6 +729,18 @@ while running:
         screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
         best_text = font.render(f"Best: {best_score}", True, (190, 225, 255))
         screen.blit(best_text, best_text.get_rect(topright=(WIDTH - 24, 44)))
+
+        if banner_timer > 0.0 and started and alive:
+            fade = min(1.0, banner_timer / 0.4)
+            txt = mid_font.render(banner_text, True, banner_color)
+            rect = txt.get_rect(center=(WIDTH // 2, 118))
+            box = rect.inflate(44, 18)
+            box_bg = pygame.Surface(box.size, pygame.SRCALPHA)
+            box_bg.fill((10, 18, 40, int(170 * fade)))
+            screen.blit(box_bg, box.topleft)
+            pygame.draw.rect(screen, banner_color, box, 2, border_radius=10)
+            txt.set_alpha(int(255 * fade))
+            screen.blit(txt, rect)
 
     if not started:
         name = big_font.render("SantaSim", True, (255, 255, 255))
