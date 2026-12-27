@@ -56,6 +56,7 @@ snd_chimney = make_sound(560, 1120, 0.22, 0.4)
 snd_tree = make_sound(660, 990, 0.18, 0.35)
 snd_shield = make_sound(320, 760, 0.30, 0.4)
 snd_magic = make_sound(520, 1320, 0.45, 0.4)
+snd_throw = make_sound(300, 180, 0.15, 0.3)
 
 
 GRAVITY = 1400.0
@@ -217,6 +218,8 @@ towers = []
 gifts = []
 chimneys = []
 baubles = []
+snowmen = []
+snowballs = []
 trees = []
 shield = False
 invuln = 0.0
@@ -305,6 +308,29 @@ def draw_bauble(surface, anchor_x, ball_y, phase):
     pygame.draw.circle(surface, (255, 230, 160), (bx - 5, by - 5), 2)
     pygame.draw.rect(surface, (255, 215, 90), (bx - 4, by - 16, 8, 5), border_radius=2)
 
+def draw_snowman(surface, cx, base_y, cooldown):
+    cx = int(cx)
+    by = int(base_y)
+    pygame.draw.ellipse(surface, (190, 214, 236), (cx - 26, by - 6, 52, 12))
+    pygame.draw.circle(surface, (245, 250, 255), (cx, by - 22), 20)
+    pygame.draw.circle(surface, (214, 228, 244), (cx, by - 22), 20, 2)
+    pygame.draw.circle(surface, (245, 250, 255), (cx, by - 52), 14)
+    pygame.draw.circle(surface, (214, 228, 244), (cx, by - 52), 14, 2)
+    pygame.draw.rect(surface, (32, 36, 54), (cx - 12, by - 74, 24, 12))
+    pygame.draw.rect(surface, (32, 36, 54), (cx - 18, by - 64, 36, 5))
+    pygame.draw.rect(surface, (220, 50, 60), (cx - 12, by - 67, 24, 4))
+    pygame.draw.circle(surface, (25, 28, 40), (cx - 5, by - 55), 2)
+    pygame.draw.circle(surface, (25, 28, 40), (cx + 5, by - 55), 2)
+    pygame.draw.polygon(surface, (255, 150, 50), [(cx, by - 52), (cx + 14, by - 48), (cx, by - 46)])
+    for i in range(3):
+        pygame.draw.circle(surface, (25, 28, 40), (cx, by - 34 + i * 8), 2)
+    pygame.draw.line(surface, (120, 82, 50), (cx - 18, by - 28), (cx - 34, by - 40), 3)
+    if cooldown < 0.35:
+        pygame.draw.line(surface, (120, 82, 50), (cx + 18, by - 30), (cx + 30, by - 56), 3)
+        pygame.draw.circle(surface, (250, 252, 255), (cx + 32, by - 60), 7)
+        pygame.draw.circle(surface, (190, 220, 245), (cx + 32, by - 60), 7, 2)
+    else:
+        pygame.draw.line(surface, (120, 82, 50), (cx + 18, by - 28), (cx + 34, by - 40), 3)
 
 running = True
 while running:
@@ -332,6 +358,8 @@ while running:
             gifts = []
             chimneys = []
             baubles = []
+            snowmen = []
+            snowballs = []
             trees = []
             shield = False
             invuln = 0.0
@@ -459,6 +487,8 @@ while running:
                 gifts.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gift_y])
             if score >= 2 and random.random() < 0.45:
                 chimneys.append([WIDTH + 60.0 + TOWER_WIDTH / 2 + 195, GROUND_Y - CHIMNEY_H, False])
+            if score >= 8 and random.random() < 0.35:
+                snowmen.append([WIDTH + 60.0 + TOWER_WIDTH / 2 + 280, random.uniform(1.0, 2.2), True])
             has_bauble = drift == 0.0 and score >= 6 and random.random() < 0.3
             if has_bauble:
                 baubles.append([WIDTH + 60.0 + TOWER_WIDTH / 2, gap_y - gap / 2 + 45, random.uniform(0.0, 6.28)])
@@ -559,17 +589,26 @@ while running:
             d[1] += d[2] * dt
             d[2] += 900.0 * dt
             hit = False
-            for c in chimneys:
-                if not c[2] and abs(d[0] - c[0]) < CHIMNEY_W * 0.35 and c[1] - 10 <= d[1] <= c[1] + 24:
-                   c[2] = True
-                   score += CHIMNEY_SCORE
-                   particles.burst(c[0], c[1], [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=22, speed=240.0)
-                   play(snd_chimney)
-                   hit = True
-                   break
-            if not hit and d[1] < GROUND_Y:
-                kept_drops.append(d)
-        drops = kept_drops
+            for s in snowmen:
+                if s[2] and abs(d[0] - s[0]) < 28 and d[1] > GROUND_Y - 78:
+                    s[2] = False
+                    score += 2
+                    particles.burst(s[0], GROUND_Y - 40.0, [(245, 250, 255), (255, 215, 90), (255, 255, 255)], count=22, speed=240.0)
+                    play(snd_chimney)
+                    hit = True
+                    break
+            if not hit:
+                for c in chimneys:
+                    if not c[2] and abs(d[0] - c[0]) < CHIMNEY_W * 0.35 and c[1] - 10 <= d[1] <= c[1] + 24:
+                        c[2] = True
+                        score += CHIMNEY_SCORE
+                        particles.burst(c[0], c[1], [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=22, speed=240.0)
+                        play(snd_chimney)
+                        hit = True
+                        break
+                if not hit and d[1] < GROUND_Y:
+                    kept_drops.append(d)
+            drops = kept_drops
 
         invuln = max(0.0, invuln - dt)
         if magic_time > 0.0:
@@ -597,6 +636,58 @@ while running:
         for b in baubles:
             b[0] -= speed * dt
         baubles = [b for b in baubles if b[0] > -40]
+
+        for s in snowmen:
+            if not s[2]:
+                continue
+            s[0] -= speed * dt
+            s[1] -= dt
+            if s[1] <= 0.0:
+                s[1] = random.uniform(2.2, 3.4)
+                if 0.0 < s[0] < WIDTH - 60 and x < s[0]:
+                    sx = s[0] + 32.0
+                    sy = GROUND_Y - 60.0
+                    vx = -(200.0 + speed * 0.3)
+                    t_hit = (x - sx) / vx
+                    if t_hit > 0.15:
+                        vy = (y - sy - 0.5 * 300.0 * t_hit * t_hit) / t_hit
+                        snowballs.append([sx, sy, vx, max(-360.0, min(240.0, vy))])
+                        play(snd_throw)
+        snowmen = [s for s in snowmen if s[2] and s[0] > -60]
+
+        kept_balls = []
+        for ball in snowballs:
+            ball[0] += ball[2] * dt
+            ball[1] += ball[3] * dt
+            ball[3] += 300.0 * dt
+            if ball[1] > GROUND_Y + 2:
+                particles.burst(ball[0], GROUND_Y + 2.0, [(245, 250, 255), (200, 225, 245)], count=8, speed=140.0)
+                continue
+            if ball[0] < -30:
+                continue
+            b_rect = pygame.Rect(int(ball[0] - 10), int(ball[1] - 10), 20, 20)
+            if alive and b_rect.colliderect(ship_rect):
+                if shield or invuln > 0.0:
+                    if shield:
+                        shield = False
+                        invuln = 1.5
+                        particles.burst(ball[0], ball[1], [(120, 230, 140), (190, 235, 255), (255, 255, 255)], count=26, speed=280.0)
+                        play(snd_shield)
+                    else:
+                        particles.burst(ball[0], ball[1], [(245, 250, 255), (200, 225, 245)], count=12, speed=180.0)
+                    continue
+                alive = False
+                play(snd_crash)
+                particles.burst(ball[0], ball[1], [(245, 250, 255), (200, 225, 245), (190, 235, 255)], count=20, speed=260.0)
+                particles.burst(x, y, [(220, 50, 60), (245, 80, 90), (255, 215, 90), (255, 230, 130)], count=26, speed=360.0, size=(5.0, 11.0))
+                if score > best_score:
+                    best_score = score
+                    new_best = True
+                    save_best_score(best_score)
+                continue
+            kept_balls.append(ball)
+        snowballs = kept_balls
+
 
         ship_left = x - SHIP_W / 2
         for tower in towers:
@@ -726,6 +817,10 @@ while running:
 
     pygame.draw.rect(screen, (225, 240, 255), (0, FLOOR + 26, WIDTH, HEIGHT - FLOOR - 26))
 
+    for s in snowmen:
+        if s[2]:
+            draw_snowman(screen, s[0], GROUND_Y + 4, s[1])
+
     for c in chimneys:
         draw_chimney(screen, c[0], c[1])
 
@@ -734,6 +829,12 @@ while running:
         box.center = (int(d[0]), int(d[1]))
         pygame.draw.rect(screen, (220, 50, 60), box, border_radius=4)
         pygame.draw.rect(screen, (255, 215, 90), (box.centerx - 3, box.top, 6, 24))
+
+    for ball in snowballs:
+        bx = int(ball[0])
+        by = int(ball[1])
+        pygame.draw.circle(screen, (190, 220, 245), (bx, by), 10)
+        pygame.draw.circle(screen, (250, 252, 255), (bx - 2, by - 2), 7)
 
     if alive:
         if started:
@@ -759,7 +860,7 @@ while running:
     if started:
         title = font.render("SantaSim - hold to lift, release to fall", True, (230, 240, 255))
         screen.blit(title, (24, 18))
-        hint = font.render("SPACE / W / UP / mouse = lift  S / DOWN = Drop gift  P = pause  M = mute  ESC to quit", True, (160, 195, 235))
+        hint = font.render("SPACE / W / UP / mouse = lift  S / DOWN = Drop gift  E / F = Magic  P = pause  M = mute  ESC to quit", True, (160, 195, 235))
         screen.blit(hint, (24, 44))
         score_text = font.render(f"Score: {score}", True, (250, 220, 140))
         screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
