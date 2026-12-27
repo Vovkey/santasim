@@ -84,6 +84,8 @@ CHIMNEY_SCORE = 3
 MAGIC_MAX = 8
 MAGIC_LEN = 5.0
 
+COMBO_TIME = 3.5
+
 SHIP_W = 70.0
 SHIP_H = 26.0
 
@@ -104,6 +106,18 @@ def save_best_score(value):
             json.dump({"best": int(value)}, file)
     except OSError:
         pass
+
+def bump_combo(base):
+    global combo, combo_timer, score
+    combo += 1
+    combo_timer = COMBO_TIME
+    bonus = 0
+    if combo % 5 == 0:
+        bonus = combo // 5
+        particles.burst(x, y, [(255, 215, 90), (255, 245, 200), (120, 255, 190)], count=18, speed=260.0)
+        play(snd_gift)
+    score += base + bonus
+    return base + bonus
 
 def make_icicles():
     weights = [random.uniform(0.7, 1.4) for _ in range(4)]
@@ -226,6 +240,8 @@ invuln = 0.0
 magic_charge = 0
 magic_time = 0.0
 magic_keep_shield = False
+combo = 0
+combo_timer = 0.0
 drops = []
 drop_cooldown = 0.0
 particles = Particles()
@@ -366,6 +382,8 @@ while running:
             magic_charge = 0
             magic_time = 0.0
             magic_keep_shield = False
+            combo = 0
+            combo_timer = 0.0
             drops = []
             drop_cooldown = 0.0
             particles.clear()
@@ -434,6 +452,11 @@ while running:
             wind_target = 0.0
         wind += (wind_target - wind) * min(1.0, dt * 1.8)
         banner_timer = max(0.0, banner_timer - dt)
+
+        if combo_timer > 0.0:
+            combo_timer = max(0.0, combo_timer - dt)
+            if combo_timer == 0.0:
+                combo = 0
 
 
 
@@ -568,7 +591,7 @@ while running:
             gx, gy = gift[0], gift[1]
             gift_rect = pygame.Rect(int(gx - 14), int(gy - 14), 28, 28)
             if alive and gift_rect.colliderect(ship_rect):
-                score += (2 if weather == "aurora" else 1) + (1 if magic_time > 0.0 else 0)
+                bump_combo((2 if weather == "aurora" else 1) + (1 if magic_time > 0.0 else 0))
                 if magic_time <= 0.0:
                     magic_charge = min(MAGIC_MAX, magic_charge + 1)
                 play(snd_gift)
@@ -592,7 +615,7 @@ while running:
             for s in snowmen:
                 if s[2] and abs(d[0] - s[0]) < 28 and d[1] > GROUND_Y - 78:
                     s[2] = False
-                    score += 2
+                    bump_combo(2)
                     particles.burst(s[0], GROUND_Y - 40.0, [(245, 250, 255), (255, 215, 90), (255, 255, 255)], count=22, speed=240.0)
                     play(snd_chimney)
                     hit = True
@@ -601,7 +624,7 @@ while running:
                 for c in chimneys:
                     if not c[2] and abs(d[0] - c[0]) < CHIMNEY_W * 0.35 and c[1] - 10 <= d[1] <= c[1] + 24:
                         c[2] = True
-                        score += CHIMNEY_SCORE
+                        bump_combo(CHIMNEY_SCORE)
                         particles.burst(c[0], c[1], [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=22, speed=240.0)
                         play(snd_chimney)
                         hit = True
@@ -693,7 +716,7 @@ while running:
         for tower in towers:
             if not tower[4] and tower[0] + TOWER_WIDTH < ship_left:
                 tower[4] = True
-                score += 1
+                bump_combo(1)
                 play(snd_pass)
 
     if started and not alive:
@@ -866,6 +889,17 @@ while running:
         screen.blit(score_text, score_text.get_rect(topright=(WIDTH - 24, 18)))
         best_text = font.render(f"Best: {best_score}", True, (190, 225, 255))
         screen.blit(best_text, best_text.get_rect(topright=(WIDTH - 24, 44)))
+
+        if combo >= 2:
+            heat = min(1.0, combo / 20.0)
+            combo_col = (255, int(215 - 120 * heat), int(90 - 60 * heat))
+            combo_txt = font.render(f"Combo x{combo}", True, combo_col)
+            screen.blit(combo_txt, (24, 70))
+            bar_w2 = 120
+            fill_w2 = int(bar_w2 * (combo_timer / COMBO_TIME))
+            pygame.draw.rect(screen, (16, 26, 52), (24, 96, bar_w2, 8), border_radius=4)
+            if fill_w2 > 0:
+                pygame.draw.rect(screen, combo_col, (24, 96, fill_w2, 8), border_radius=4)
 
         if banner_timer > 0.0 and started and alive:
             fade = min(1.0, banner_timer / 0.4)
