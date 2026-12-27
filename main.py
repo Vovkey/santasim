@@ -2,9 +2,13 @@ import array
 import json
 import math
 import random
+import sys as _sys
 from pathlib import Path
 
 import pygame
+
+if getattr(_sys, "frozen", False):
+    __file__ = _sys.executable
 
 pygame.init()
 WIDTH, HEIGHT = 900, 560
@@ -884,9 +888,15 @@ while running:
         for tower in towers:
             if not tower[4] and tower[0] + TOWER_WIDTH < ship_left:
                 tower[4] = True
-                bump_combo(1)
+                gap_top = tower[1] - tower[5] / 2
+                gap_bottom = tower[1] + tower[5] / 2
+                edge = min(ship_rect.top - gap_top, gap_bottom - ship_rect.bottom)
+                if 0.0 <= edge < 10.0:
+                    bump_combo(2)
+                    particles.burst(x + 20.0, y, [(120, 255, 190), (255, 255, 255)], count=14, speed=220.0)
+                else:
+                    bump_combo(1)
                 play(snd_pass)
-
     if started and not alive:
         if over_time < 0.0:
             over_time = 0.0
