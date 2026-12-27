@@ -24,6 +24,8 @@ Then run it with
 | T | Go back to title screen (from game over) |
 
 On the title screen press `1`, `2`, `3` to buy upgrades:
+| Key | Upgrade |
+| --- | --- |
 | 1 | Wider Gaps |
 | 2 | Longer Magic effect |
 | 3 | Head Start (Start with magic meter partially filled) |
