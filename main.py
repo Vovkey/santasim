@@ -55,6 +55,7 @@ snd_crash = make_sound(180, 60, 0.40, 0.45, wave="noise")
 snd_chimney = make_sound(560, 1120, 0.22, 0.4)
 snd_tree = make_sound(660, 990, 0.18, 0.35)
 snd_shield = make_sound(320, 760, 0.30, 0.4)
+snd_magic = make_sound(520, 1320, 0.45, 0.4)
 
 
 GRAVITY = 1400.0
@@ -79,6 +80,8 @@ MIN_GAP_HEIGHT = 130.0
 CHIMNEY_W = 56.0
 CHIMNEY_H = 70.0
 CHIMNEY_SCORE = 3
+MAGIC_MAX = 8
+MAGIC_LEN = 5.0
 
 SHIP_W = 70.0
 SHIP_H = 26.0
@@ -217,6 +220,9 @@ baubles = []
 trees = []
 shield = False
 invuln = 0.0
+magic_charge = 0
+magic_time = 0.0
+magic_keep_shield = False
 drops = []
 drop_cooldown = 0.0
 particles = Particles()
@@ -329,6 +335,9 @@ while running:
             trees = []
             shield = False
             invuln = 0.0
+            magic_charge = 0
+            magic_time = 0.0
+            magic_keep_shield = False
             drops = []
             drop_cooldown = 0.0
             particles.clear()
@@ -360,6 +369,14 @@ while running:
                 drop_cooldown = 0.35
             else:
                 continue
+        if started and alive and not paused and magic_time <= 0.0 and magic_charge >= MAGIC_MAX and event.type == pygame.KEYDOWN and event.key in (pygame.K_f, pygame.K_e):
+            magic_charge = 0
+            magic_time = MAGIC_LEN
+            magic_keep_shield = shield
+            shield = False
+            invuln = max(invuln, MAGIC_LEN)
+            play(snd_magic)
+            particles.burst(x, y, [(255, 215, 90), (255, 245, 200), (120, 255, 190)], count=30, speed=300.0)
 
     if alive and started and not paused:
         sky_time += dt
@@ -399,6 +416,9 @@ while running:
         particles.trail(x - 34.0, y + 6.0 + random.uniform(-2.0, 2.0))
         if holding:
             particles.trail(x - 36.0, y + 2.0 + random.uniform(-2.0, 2.0))
+        if magic_time > 0.0:
+            particles.trail(x - 30.0, y + random.uniform(-8.0, 8.0))
+            particles.trail(x - 18.0, y + random.uniform(-10.0, 10.0))
 
         if holding:
             vy -= THRUST * dt
@@ -509,13 +529,18 @@ while running:
 
         for gift in gifts:
             gift[0] -= speed * dt
+            if magic_time > 0.0:
+                gift[0] += (x - gift[0]) * min(1.0, dt * 2.5)
+                gift[1] += (y - gift[1]) * min(1.0, dt * 3.0)
 
         kept = []
         for gift in gifts:
             gx, gy = gift[0], gift[1]
             gift_rect = pygame.Rect(int(gx - 14), int(gy - 14), 28, 28)
             if alive and gift_rect.colliderect(ship_rect):
-                score += 2 if weather == "aurora" else 1
+                score += (2 if weather == "aurora" else 1) + (1 if magic_time > 0.0 else 0)
+                if magic_time <= 0.0:
+                    magic_charge = min(MAGIC_MAX, magic_charge + 1)
                 play(snd_gift)
                 particles.burst(gx, gy, [(255, 215, 90), (245, 80, 90), (255, 255, 255)], count=14, speed=200.0)
             elif gx > -40:
@@ -547,6 +572,12 @@ while running:
         drops = kept_drops
 
         invuln = max(0.0, invuln - dt)
+        if magic_time > 0.0:
+            magic_time = max(0.0, magic_time - dt)
+            invuln = max(invuln, magic_time)
+            if magic_time == 0.0 and magic_keep_shield:
+                shield = True
+                magic_keep_shield = False
 
         for tree in trees:
             tree[0] -= speed * dt
@@ -715,6 +746,11 @@ while running:
             ring_color = (120, 230, 140) if shield else (255, 215, 90)
             pygame.draw.circle(screen, ring_color, (int(x), int(y)), 46, 3)
             pygame.draw.circle(screen, (255, 255, 255), (int(x), int(y)), 50, 1)
+        if started and magic_time > 0.0:
+            pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 80.0)
+            glow = pygame.Surface((160, 160), pygame.SRCALPHA)
+            pygame.draw.circle(glow, (255, 215, 90, int(90 + 100 * pulse)), (80, 80), int(54 + 6 * pulse), 4)
+            screen.blit(glow, (int(x) - 80, int(y) - 80))
     elif started:
         draw_sleigh(screen, x, y, fall_tilt)
 
@@ -741,6 +777,33 @@ while running:
             pygame.draw.rect(screen, banner_color, box, 2, border_radius=10)
             txt.set_alpha(int(255 * fade))
             screen.blit(txt, rect)
+        if started:
+            bar_w = 190
+            bar_h = 14
+            bar_x = WIDTH - 24 - bar_w
+            bar_y = 70
+            pygame.draw.rect(screen, (16, 26, 52), (bar_x, bar_y, bar_w, bar_h), border_radius=7)
+            if magic_time > 0.0:
+                fill = magic_time / MAGIC_LEN
+                pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 70.0)
+                bar_col = (255, int(190 + 60 * pulse), int(90 + 80 * pulse))
+            else:
+                fill = magic_charge / MAGIC_MAX
+                bar_col = (255, 215, 90) if magic_charge >= MAGIC_MAX else (120, 255, 190)
+            fill_w = int((bar_w - 4) * fill)
+            if fill_w > 0:
+                pygame.draw.rect(screen, bar_col, (bar_x + 2, bar_y + 2, fill_w, bar_h - 4), border_radius=5)
+            pygame.draw.rect(screen, (190, 225, 255), (bar_x, bar_y, bar_w, bar_h), 2, border_radius=7)
+            if magic_time > 0.0:
+                label = mid_font.render("MAGIC!", True, (255, 235, 150))
+                screen.blit(label, label.get_rect(midright=(bar_x - 12, bar_y + 7)))
+            elif magic_charge >= MAGIC_MAX:
+                if (pygame.time.get_ticks() // 400) % 2 == 0:
+                    label = font.render("Press F / E for Magic", True, (255, 235, 150))
+                    screen.blit(label, label.get_rect(midright=(bar_x - 12, bar_y + 7)))
+            else:
+                label = font.render(f"Magic: {magic_charge}/{MAGIC_MAX}", True, (160, 195, 235))
+                screen.blit(label, label.get_rect(midright=(bar_x - 12, bar_y + 7)))
 
     if not started:
         name = big_font.render("SantaSim", True, (255, 255, 255))
