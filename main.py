@@ -86,10 +86,24 @@ MAGIC_LEN = 5.0
 
 COMBO_TIME = 3.5
 
+COIN_PER_POINT = 5
+GAP_PER_LEVEL = 7.0
+MAX_GAP_LEVEL = 5
+MAGIC_PER_LEVEL = 0.8
+MAX_MAGIC_LEVEL = 5
+START_PER_LEVEL = 2
+MAX_START_LEVEL = 3
+UPGRADE_COSTS = {
+    "gap": (6, 12, 20, 30, 42),
+    "magic": (8, 16, 26, 38, 52),
+    "start": (10, 22, 40),
+}
+
 SHIP_W = 70.0
 SHIP_H = 26.0
 
 SAVE_FILE = Path(__file__).with_name("best_score.json")
+UPGRADE_FILE = Path(__file__).with_name("upgrades.json")
 
 
 def load_best_score():
@@ -104,6 +118,25 @@ def save_best_score(value):
     try:
         with open(SAVE_FILE, "w", encoding="utf-8") as file:
             json.dump({"best": int(value)}, file)
+    except OSError:
+        pass
+
+def load_upgrades():
+    try:
+        with open(UPGRADE_FILE, "r", encoding="utf-8") as file:
+            data = json.load(file)
+        gap_lvl = max(0, min(MAX_GAP_LEVEL, int(data.get("gap", 0))))
+        magic_lvl = max(0, min(MAX_MAGIC_LEVEL, int(data.get("magic", 0))))
+        start_lvl = max(0, min(MAX_START_LEVEL, int(data.get("start", 0))))
+        coin_count = max(0, int(data.get("coins", 0)))
+        return coin_count, gap_lvl, magic_lvl, start_lvl
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 0, 0, 0, 0
+
+def save_upgrades(coin_count, gap_lvl, magic_lvl, start_lvl):
+    try:
+        with open(UPGRADE_FILE, "w", encoding="utf-8") as file:
+            json.dump({"coins": int(coin_count), "gap": int(gap_lvl), "magic": int(magic_lvl), "start": int(start_lvl)}, file)
     except OSError:
         pass
 
@@ -235,11 +268,15 @@ baubles = []
 snowmen = []
 snowballs = []
 trees = []
+best_score = load_best_score()
+coins, up_gap, up_magic, up_start = load_upgrades()
+magic_len = MAGIC_LEN + up_magic * MAGIC_PER_LEVEL
 shield = False
 invuln = 0.0
 magic_charge = 0
 magic_time = 0.0
 magic_keep_shield = False
+magic_charge = min(MAGIC_MAX, up_start * START_PER_LEVEL)
 combo = 0
 combo_timer = 0.0
 drops = []
@@ -251,7 +288,7 @@ muted = False
 spawn_timer = 0.7
 alive = True
 score = 0
-best_score = load_best_score()
+coins_earned = 0
 new_best = False
 over_time = -1.0
 fall_vy = 0.0
@@ -379,11 +416,12 @@ while running:
             trees = []
             shield = False
             invuln = 0.0
-            magic_charge = 0
+            magic_charge = min(MAGIC_MAX, up_start * START_PER_LEVEL)
             magic_time = 0.0
             magic_keep_shield = False
             combo = 0
             combo_timer = 0.0
+            coins_earned = 0
             drops = []
             drop_cooldown = 0.0
             particles.clear()
@@ -398,6 +436,26 @@ while running:
             wind = 0.0
             wind_target = 0.0
             banner_timer = 0.0
+
+        if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+            bought = False
+            if event.key == pygame.K_1 and up_gap < MAX_GAP_LEVEL and coins >= UPGRADE_COSTS["gap"][up_gap]:
+                coins -= UPGRADE_COSTS["gap"][up_gap]
+                up_gap += 1
+                bought = True
+            elif event.key == pygame.K_2 and up_magic < MAX_MAGIC_LEVEL and coins >= UPGRADE_COSTS["magic"][up_magic]:
+                coins -= UPGRADE_COSTS["magic"][up_magic]
+                up_magic += 1
+                magic_len = MAGIC_LEN + up_magic * MAGIC_PER_LEVEL
+                bought = True
+            elif event.key == pygame.K_3 and up_start < MAX_START_LEVEL and coins >= UPGRADE_COSTS["start"][up_start]:
+                coins -= UPGRADE_COSTS["start"][up_start]
+                up_start += 1
+                magic_charge = min(MAGIC_MAX, up_start * START_PER_LEVEL)
+                bought = True
+            if bought:
+                save_upgrades(coins, up_gap, up_magic, up_start)
+                play(snd_gift)
 
         if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
             started = True
@@ -417,10 +475,10 @@ while running:
                 continue
         if started and alive and not paused and magic_time <= 0.0 and magic_charge >= MAGIC_MAX and event.type == pygame.KEYDOWN and event.key in (pygame.K_f, pygame.K_e):
             magic_charge = 0
-            magic_time = MAGIC_LEN
+            magic_time = magic_len
             magic_keep_shield = shield
             shield = False
-            invuln = max(invuln, MAGIC_LEN)
+            invuln = max(invuln, magic_len)
             play(snd_magic)
             particles.burst(x, y, [(255, 215, 90), (255, 245, 200), (120, 255, 190)], count=30, speed=300.0)
 
@@ -491,7 +549,7 @@ while running:
         speed = min(MAX_SPEED, TOWER_SPEED + (0.5 * score) * SPEED_PER_POINT)
         spawn_timer -= dt
         if spawn_timer <= 0:
-            gap = max(MIN_GAP_HEIGHT, GAP_HEIGHT - score * GAP_SHRINK_PER_POINT)
+            gap = max(MIN_GAP_HEIGHT, GAP_HEIGHT - score * GAP_SHRINK_PER_POINT + up_gap * GAP_PER_LEVEL)
             gap_y = random.uniform(
                 TOP + gap/ 2 + 20,
                 FLOOR - gap / 2 - 20,
@@ -724,6 +782,10 @@ while running:
             over_time = 0.0
             fall_vy = min(vy, -220.0)
             fall_tilt = 0.0
+            coins_earned = score // COIN_PER_POINT
+            if coins_earned > 0:
+                coins += coins_earned
+                save_upgrades(coins, up_gap, up_magic, up_start)
         over_time += dt
         fall_vy += 1700.0 * dt
         y += fall_vy * dt
@@ -921,7 +983,7 @@ while running:
             bar_y = 70
             pygame.draw.rect(screen, (16, 26, 52), (bar_x, bar_y, bar_w, bar_h), border_radius=7)
             if magic_time > 0.0:
-                fill = magic_time / MAGIC_LEN
+                fill = magic_time / magic_len
                 pulse = 0.5 + 0.5 * math.sin(pygame.time.get_ticks() / 70.0)
                 bar_col = (255, int(190 + 60 * pulse), int(90 + 80 * pulse))
             else:
@@ -944,17 +1006,37 @@ while running:
 
     if not started:
         name = big_font.render("SantaSim", True, (255, 255, 255))
-        screen.blit(name, name.get_rect(center=(WIDTH // 2, 170)))
+        screen.blit(name, name.get_rect(center=(WIDTH // 2, 92)))
         tagline = font.render("Fly the sleigh through the ice", True, (230, 240, 255))
-        screen.blit(tagline, tagline.get_rect(center=(WIDTH // 2, 225)))
+        screen.blit(tagline, tagline.get_rect(center=(WIDTH // 2, 142)))
+        coin_line = font.render(f"Coins: {coins}  (earn 1 coin per {COIN_PER_POINT} points)", True, (255, 215, 90))
+        screen.blit(coin_line, coin_line.get_rect(center=(WIDTH // 2, 178)))
+
+        shop = [
+            ("1", "Wider Gaps", up_gap, MAX_GAP_LEVEL, "gap"),
+            ("2", "Longer Magic", up_magic, MAX_MAGIC_LEVEL, "magic"),
+            ("3", "Head Start", up_start, MAX_START_LEVEL, "start")
+        ]
+        row_y = 226
+        for key_txt, label_txt, lvl, max_lvl, ckey in shop:
+            if lvl >= max_lvl:
+                cost_txt = "MAX"
+                row_col = (160, 195, 235)
+            else:
+                cost = UPGRADE_COSTS[ckey][lvl]
+                cost_txt = f"{cost} coins"
+                row_col = (255, 215, 90) if coins >= cost else (150, 160, 180)
+            row = font.render(f"{key_txt}) {label_txt} Lv {lvl}/{max_lvl}   {cost_txt}", True, row_col)
+            screen.blit(row, row.get_rect(center=(WIDTH // 2, row_y)))
+            row_y += 36
 
         blink = (pygame.time.get_ticks() // 500) % 2 == 0
         color = (255, 215, 90) if blink else (255, 245, 200)
         prompt = font.render("Press SPACE / W / UP or click to start", True, color)
-        screen.blit(prompt, prompt.get_rect(center=(WIDTH // 2, 330)))
+        screen.blit(prompt, prompt.get_rect(center=(WIDTH // 2, 352)))
 
         best = font.render(f"Best: {best_score}", True, (160, 195, 235))
-        screen.blit(best, best.get_rect(center=(WIDTH // 2, 368)))
+        screen.blit(best, best.get_rect(center=(WIDTH // 2, 392)))
 
     if paused:
         dim = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -983,7 +1065,7 @@ while running:
         heading = big_font.render(label, True, label_color)
         screen.blit(heading, heading.get_rect(center=(panel.centerx, panel.top + 62)))
 
-        s_line = font.render(f"Score: {score}", True, (255, 255, 255))
+        s_line = font.render(f"Score: {score}   +{coins_earned} coins", True, (255, 255, 255))
         screen.blit(s_line, s_line.get_rect(center=(panel.centerx, panel.top + 112)))
         b_line = font.render(f"Best: {best_score}", True, (160, 195, 235))
         screen.blit(b_line, b_line.get_rect(center=(panel.centerx, panel.top + 156)))
