@@ -33,6 +33,7 @@ You get 1 coin every 5 points.
 ## How to play
 
 - Fly through the gap between the ice towers. You get +1 point for each tower you pass.
+- If you miss and edge by 10 or less pixels, you get a point more.
 - Collect gifts for points. They each give you +1 point and fill your magic meter.
 - Drop gifts into chimneys. +3 points for each gift that enters a chimney.
 - Also beware of swinging baubles and moving gaps which can be unpredictable hazards.
