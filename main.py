@@ -395,14 +395,17 @@ while running:
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             running = False
         restart = False
+        to_title = False
         if not alive:
             if event.type == pygame.KEYDOWN and event.key == pygame.K_r:
                 restart = True
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_t:
+                to_title = True
             if over_time >= 0.8 and event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_RETURN):
                 restart = True
             if over_time >= 0.8 and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 restart = True
-        if restart:
+        if restart or to_title:
             y = (TOP + FLOOR) / 2.0
             vy = 0.0
             towers.clear()
@@ -436,6 +439,7 @@ while running:
             wind = 0.0
             wind_target = 0.0
             banner_timer = 0.0
+            started = not to_title
 
         if not started and event.type == pygame.KEYDOWN and event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
             bought = False
@@ -1073,7 +1077,7 @@ while running:
         if t >= 1.0:
             blink = (pygame.time.get_ticks() // 450) % 2 == 0
             color = (255, 215, 90) if blink else (255, 248, 220)
-            prompt = font.render("Press SPACE or R to play again", True, color)
+            prompt = font.render("SPACE / R = retry   T = title screen", True, color)
             screen.blit(prompt, prompt.get_rect(center=(panel.centerx, panel.top + 208)))
 
     pygame.display.flip()
